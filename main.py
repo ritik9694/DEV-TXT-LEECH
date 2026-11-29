@@ -479,32 +479,38 @@ async def txt_handler(bot: Client, m: Message):
         
         links = []
         for i in content:
-            if "://" in i:
-                parts = i.split("://", 1)
-                if len(parts) == 2:
-                    name = parts[0]
-                    url = parts[1]
-                    links.append([name, url])
-                    
-                if ".pdf" in url:
-                    pdf_count += 1
-                elif url.endswith((".png", ".jpeg", ".jpg")):
-                    img_count += 1
-                elif "v2" in url:
-                    v2_count += 1
-                elif "mpd" in url:
-                    mpd_count += 1
-                elif "m3u8" in url:
-                    m3u8_count += 1
-                elif "drm" in url:
-                    drm_count += 1
-                elif "youtu" in url:
-                    yt_count += 1
-                elif "zip" in url:
-                    zip_count += 1
-                else:
-                    other_count += 1
-                        
+            if "://" not in i:
+                continue
+
+            name, url = i.split("://", 1)
+            name = name.strip()
+            url = url.strip()
+
+            if not url.startswith(("http://", "https://")):
+                url = "https://" + url
+
+            links.append([name, url])
+            lower_url = url.lower()
+
+            if ".pdf" in lower_url:
+                pdf_count += 1
+            elif lower_url.endswith((".png", ".jpeg", ".jpg")):
+                img_count += 1
+            elif "v2" in lower_url:
+                v2_count += 1
+            elif "mpd" in lower_url:
+                mpd_count += 1
+            elif "m3u8" in lower_url:
+                m3u8_count += 1
+            elif "drm" in lower_url:
+                drm_count += 1
+            elif "youtu" in lower_url:
+                yt_count += 1
+            elif "zip" in lower_url:
+                zip_count += 1
+            else:
+                other_count += 1
+
         # Debug: Print found links
         print(f"Found links: {len(links)}")
         
@@ -707,8 +713,11 @@ async def txt_handler(bot: Client, m: Message):
     try:
         for i in range(arg-1, len(links)):
             Vxy = links[i][1].replace("file/d/","uc?export=download&id=").replace("www.youtube-nocookie.com/embed", "youtu.be").replace("?modestbranding=1", "").replace("/view?usp=sharing","")
-            url = "https://" + Vxy
-            link0 = "https://" + Vxy
+            if Vxy.startswith(("http://", "https://")):
+                url = Vxy
+            else:
+                url = "https://" + Vxy
+            link0 = url
 
             name1 = links[i][0].replace("(", "[").replace(")", "]").replace("_", "").replace("\t", "").replace(":", "").replace("/", "").replace("+", "").replace("#", "").replace("|", "").replace("@", "").replace("*", "").replace(".", "").replace("https", "").replace("http", "").strip()
             if "," in raw_text3:
