@@ -731,7 +731,10 @@ async def txt_handler(bot: Client, m: Message):
                         text = await resp.text()
                         url = re.search(r"(https://.*?playlist.m3u8.*?)\"", text).group(1)
 
-            if "acecwply" in url:
+            if "mgconcept.classx.co.in/courses/" in url:
+                cmd = f'yt-dlp -o "{name}.%(ext)s" --no-warning "{url}"'
+
+            elif "acecwply" in url:
                 cmd = f'yt-dlp -o "{name}.%(ext)s" -f "bestvideo[height<={raw_text2}]+bestaudio" --hls-prefer-ffmpeg --no-keep-video --remux-video mkv --no-warning "{url}"'
 
             elif "https://static-trans-v1.classx.co.in" in url or "https://static-trans-v2.classx.co.in" in url:
@@ -1117,7 +1120,10 @@ async def text_handler(bot: Client, m: Message):
                         text = await resp.text()
                         url = re.search(r"(https://.*?playlist.m3u8.*?)\"", text).group(1)
 
-            if "acecwply" in url:
+            if "mgconcept.classx.co.in/courses/" in url:
+                cmd = f'yt-dlp -o "{name}.%(ext)s" --no-warning "{url}"'
+
+            elif "acecwply" in url:
                 cmd = f'yt-dlp -o "{name}.%(ext)s" -f "bestvideo[height<={raw_text2}]+bestaudio" --hls-prefer-ffmpeg --no-keep-video --remux-video mkv --no-warning "{url}"'
 
             elif "https://cpvod.testbook.com/" in url or "classplusapp.com/drm/" in url:
