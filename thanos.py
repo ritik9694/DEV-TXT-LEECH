@@ -1,5 +1,6 @@
 import os
 import re
+import glob
 import time
 import mmap
 import datetime
@@ -392,6 +393,37 @@ async def download_video(url, cmd, name):
 
 
 
+
+
+def cleanup_task_files(name):
+    """Remove leftover files belonging only to the current item."""
+    try:
+        base = os.path.basename(str(name or "")).strip()
+        if not base or base in {".", ".."}:
+            return
+
+        patterns = (
+            f"{glob.escape(base)}.*",
+            f"{glob.escape(base)}_part*.*",
+            f"{glob.escape(base)}_Part*.*",
+        )
+        candidates = set()
+        for pattern in patterns:
+            candidates.update(glob.glob(pattern))
+
+        # Generated thumbnails for this item's downloaded video.
+        thumb_pattern = os.path.join("downloads", f"thumb_{glob.escape(base)}*")
+        candidates.update(glob.glob(thumb_pattern))
+
+        for candidate in candidates:
+            if os.path.isfile(candidate):
+                try:
+                    os.remove(candidate)
+                    print(f"Cleaned task temporary file: {candidate}")
+                except OSError as exc:
+                    print(f"Could not clean {candidate}: {exc}")
+    except Exception as exc:
+        print(f"Task cleanup error for {name!r}: {exc}")
 
 
 async def send_vid(bot: Client, m: Message, cc, filename, thumb, name, prog, channel_id, watermark="Thanos", topic_thread_id: int = None):
