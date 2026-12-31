@@ -688,7 +688,34 @@ async def txt_handler(bot: Client, m: Message):
     if "/d" in raw_text7:
         channel_id = m.chat.id
     else:
-        channel_id = raw_text7    
+        # Pyrogram's in-memory session may not know a private channel ID
+        # after a Render restart. Resolve it from the bot's dialogs first.
+        try:
+            channel_id = int(raw_text7.strip())
+            target_chat = None
+            try:
+                target_chat = await bot.get_chat(channel_id)
+            except Exception:
+                target_chat = None
+
+            if target_chat is None:
+                async for dialog in bot.get_dialogs():
+                    if dialog.chat.id == channel_id:
+                        target_chat = dialog.chat
+                        break
+
+            if target_chat is None:
+                raise ValueError(
+                    "Private channel not found in bot dialogs. "
+                    "Confirm the bot is still a member/admin and re-enter its channel ID."
+                )
+            channel_id = target_chat.id
+            print(f"Target channel resolved: {channel_id} ({target_chat.title})")
+        except Exception as e:
+            await m.reply_text(
+                f"❌ Target channel validation failed before upload:\n<code>{e}</code>"
+            )
+            return
     await editable.delete()
 
     try:
