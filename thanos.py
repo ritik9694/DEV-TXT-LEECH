@@ -395,12 +395,12 @@ async def download_video(url, cmd, name, progress_callback=None):
                 if not line:
                     break
                 output = line.decode("utf-8", errors="replace").strip()
-                match = re.search(r"(\\d+(?:\\.\\d+)?)%", output)
+                match = re.search(r"(\d+(?:\.\d+)?)%", output)
                 if not match:
                     continue
                 percent = float(match.group(1))
-                speed_match = re.search(r"\\bat\\s+([^\\s]+)", output)
-                eta_match = re.search(r"\\bETA\\s+([^\\s]+)", output)
+                speed_match = re.search(r"\bat\s+([^\s]+)", output)
+                eta_match = re.search(r"\bETA\s+([^\s]+)", output)
                 now = time.monotonic()
                 if progress_callback and (now - last_update >= 4 or percent >= 100):
                     try:
