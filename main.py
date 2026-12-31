@@ -1676,7 +1676,23 @@ def reset_and_set_commands():
 
 
 async def run_bot_lifecycle():
-    await bot.start()
+    # Telegram may temporarily rate-limit bot authorization after rapid restarts.
+    while True:
+        try:
+            print("Starting Pyrogram Telegram client...")
+            await bot.start()
+            break
+        except FloodWait as flood:
+            wait_seconds = int(getattr(flood, "value", None) or getattr(flood, "x", 60))
+            wait_seconds = max(1, wait_seconds)
+            print(f"Telegram startup FloodWait: waiting {wait_seconds + 5}s before retry")
+            try:
+                await bot.disconnect()
+            except Exception:
+                pass
+            await asyncio.sleep(wait_seconds + 5)
+
+    print(f"Telegram bot connected successfully as @{bot.me.username}")
     # Resume saved jobs only after Pyrogram has fully started.
     asyncio.create_task(auto_resume_upload_jobs())
     await idle()
