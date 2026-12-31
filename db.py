@@ -341,6 +341,8 @@ class Database:
         if not self._upload_job_indexes_ready:
             jobs.create_index([("user_id", 1), ("bot_username", 1), ("status", 1), ("updated_at", -1)], name="upload_job_lookup")
             items.create_index([("job_id", 1), ("index", 1)], unique=True, name="upload_job_item")
+            jobs.create_index("expires_at", expireAfterSeconds=0, name="upload_job_expiry")
+            items.create_index("expires_at", expireAfterSeconds=0, name="upload_job_item_expiry")
             self._upload_job_indexes_ready = True
         return jobs, items
 
@@ -438,7 +440,19 @@ class Database:
             return False
 
     def complete_upload_job(self, job_id: str, status: str = "completed"):
-        return self.update_upload_job(job_id, {"status": status, "completed_at": datetime.utcnow()})
+        try:
+            jobs, items = self._upload_jobs()
+            now = datetime.utcnow()
+            expires_at = now + timedelta(days=30)
+            jobs.update_one({"job_id": str(job_id)},
+                            {"$set": {"status": status, "completed_at": now,
+                                      "expires_at": expires_at, "updated_at": now}})
+            items.update_many({"job_id": str(job_id)},
+                              {"$set": {"expires_at": expires_at}})
+            return True
+        except Exception as e:
+            print(f"Complete resumable job error: {e}")
+            return False
 
     async def cleanup_expired_users(self, bot) -> int:
         """
