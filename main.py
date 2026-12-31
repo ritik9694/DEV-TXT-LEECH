@@ -1682,14 +1682,23 @@ async def run_bot_lifecycle():
             print("Starting Pyrogram Telegram client...")
             await bot.start()
             break
-        except FloodWait as flood:
-            wait_seconds = int(getattr(flood, "value", None) or getattr(flood, "x", 60))
+        except Exception as startup_error:
+            # Pyrogram versions may expose FloodWait through different aliases.
+            if startup_error.__class__.__name__ != "FloodWait":
+                raise
+            wait_seconds = int(
+                getattr(startup_error, "value", None)
+                or getattr(startup_error, "x", 60)
+            )
             wait_seconds = max(1, wait_seconds)
-            print(f"Telegram startup FloodWait: waiting {wait_seconds + 5}s before retry")
+            print(
+                f"Telegram startup FloodWait: waiting {wait_seconds + 5}s before retry",
+                flush=True,
+            )
             try:
                 await bot.disconnect()
-            except Exception:
-                pass
+            except Exception as disconnect_error:
+                print(f"Telegram disconnect cleanup: {disconnect_error}", flush=True)
             await asyncio.sleep(wait_seconds + 5)
 
     print(f"Telegram bot connected successfully as @{bot.me.username}")
