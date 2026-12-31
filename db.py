@@ -347,6 +347,8 @@ class Database:
         return jobs, items
 
     def create_upload_job(self, job: dict, links: list) -> bool:
+        jobs = items = None
+        job_id = str(job.get("job_id", ""))
         try:
             jobs, items = self._upload_jobs()
             now = datetime.utcnow()
@@ -362,6 +364,14 @@ class Database:
             return True
         except Exception as e:
             print(f"Create resumable job error: {e}")
+            # Roll back partial job creation so a truncated TXT is never resumed.
+            try:
+                if items is not None:
+                    items.delete_many({"job_id": job_id})
+                if jobs is not None:
+                    jobs.delete_one({"job_id": job_id})
+            except Exception as cleanup_error:
+                print(f"Resumable job rollback error: {cleanup_error}")
             return False
 
     def get_upload_job(self, job_id: str, user_id: int, bot_username: str):
