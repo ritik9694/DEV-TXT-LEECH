@@ -1290,7 +1290,33 @@ async def resume_upload_handler(client: Client, m: Message):
     if not job:
         await m.reply_text("❌ No pending saved job found. Start a new /drm upload first.")
         return
-    await txt_handler(client, m, resume_job=job, resume_index=resume_index)
+
+    job_id = str(job.get("job_id", "unknown"))
+    await m.reply_text(
+        f"♻️ Resume request received for job <code>{job_id}</code>. "
+        "Checkpoint verify karke upload restart kar raha hoon..."
+    )
+
+    async def _run_saved_resume():
+        try:
+            await txt_handler(client, m, resume_job=job, resume_index=resume_index)
+        except Exception as e:
+            print(f"[RESUME] Job {job_id} failed: {type(e).__name__}: {e}")
+            try:
+                db.update_upload_job(job_id, {"status": "paused"})
+            except Exception as db_error:
+                print(f"[RESUME] Could not mark job paused: {db_error}")
+            try:
+                await client.send_message(
+                    m.chat.id,
+                    f"❌ Resume failed for job <code>{job_id}</code>:\n"
+                    f"<code>{type(e).__name__}: {e}</code>\n"
+                    "Job checkpoint محفوظ hai; fix ke baad dobara /resume kar sakte ho."
+                )
+            except Exception as notify_error:
+                print(f"[RESUME] Could not notify user: {notify_error}")
+
+    asyncio.create_task(_run_saved_resume())
 
 
 async def auto_resume_upload_jobs():
