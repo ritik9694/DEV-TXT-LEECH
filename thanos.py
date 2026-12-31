@@ -354,8 +354,8 @@ async def fast_download(url, name):
     
     return None
 
-async def download_video(url, cmd, name):
-    """Run yt-dlp without blocking the bot event loop; enforce network and job timeouts."""
+async def download_video(url, cmd, name, progress_callback=None):
+    """Run yt-dlp asynchronously and forward real download progress when available."""
     max_retries = 2
     download_timeout = 20 * 60  # hard limit per attempt
     base_name = os.path.splitext(name)[0]
@@ -383,8 +383,37 @@ async def download_video(url, cmd, name):
 
         proc = await asyncio.create_subprocess_shell(
             download_cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
             start_new_session=True,
         )
+
+        async def consume_progress():
+            last_update = 0.0
+            while True:
+                line = await proc.stdout.readline()
+                if not line:
+                    break
+                output = line.decode("utf-8", errors="replace").strip()
+                match = re.search(r"(\\d+(?:\\.\\d+)?)%", output)
+                if not match:
+                    continue
+                percent = float(match.group(1))
+                speed_match = re.search(r"\\bat\\s+([^\\s]+)", output)
+                eta_match = re.search(r"\\bETA\\s+([^\\s]+)", output)
+                now = time.monotonic()
+                if progress_callback and (now - last_update >= 4 or percent >= 100):
+                    try:
+                        await progress_callback(
+                            percent,
+                            speed_match.group(1) if speed_match else "",
+                            eta_match.group(1) if eta_match else "",
+                        )
+                        last_update = now
+                    except Exception as callback_error:
+                        logging.warning("Progress callback failed for %s: %s", name, callback_error)
+
+        reader_task = asyncio.create_task(consume_progress())
 
         try:
             return_code = await asyncio.wait_for(proc.wait(), timeout=download_timeout)
@@ -404,6 +433,8 @@ async def download_video(url, cmd, name):
                     pass
                 await proc.wait()
             return_code = -1
+
+        await reader_task
 
         if return_code == 0:
             for candidate in candidates:
