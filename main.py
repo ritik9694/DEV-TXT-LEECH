@@ -857,7 +857,21 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             if (i + 1) in completed_indexes:
                 count = max(count, i + 2)
                 continue
+            if item_states.get(i + 1) == "processing":
+                marker = f"Ref:{job_id}-{i + 1}"
+                already_uploaded = False
+                async for previous_message in bot.get_chat_history(channel_id, limit=1000):
+                    previous_caption = previous_message.caption or previous_message.text or ""
+                    if marker in previous_caption:
+                        already_uploaded = True
+                        break
+                if already_uploaded:
+                    db.mark_upload_item(job_id, i + 1, "completed")
+                    completed_indexes.add(i + 1)
+                    count = max(count, i + 2)
+                    continue
             db.mark_upload_item(job_id, i + 1, "processing")
+            item_states[i + 1] = "processing"
             failed_before_item = failed_count
             Vxy = links[i][1].replace("file/d/","uc?export=download&id=").replace("www.youtube-nocookie.com/embed", "youtu.be").replace("?modestbranding=1", "").replace("/view?usp=sharing","")
             if Vxy.startswith(("http://", "https://")):
@@ -1024,6 +1038,13 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 )
                 ccm = f'[🎵]Audio Id : {str(count).zfill(3)}\n**Audio Title :** `{name1} .mp3`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
                 cchtml = f'[🌐]Html Id : {str(count).zfill(3)}\n**Html Title :** `{name1} .html`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
+                item_marker = f"\\n<code>Ref:{job_id}-{i + 1}</code>"
+                cc += item_marker
+                cc1 += item_marker
+                cczip += item_marker
+                ccimg += item_marker
+                ccm += item_marker
+                cchtml += item_marker
                   
                 if "drive" in url:
                     try:
@@ -1034,9 +1055,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     except FloodWait as e:
                         await m.reply_text(str(e))
                         time.sleep(e.x)
-                        continue    
-  
-                elif ".pdf" in url:
+                        failed_count += 1
+                        continue
+elif ".pdf" in url:
                     if "cwmediabkt99" in url:
                         max_retries = 3  # Define the maximum number of retries
                         retry_delay = 4  # Delay between retries in seconds
@@ -1082,9 +1103,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                         except FloodWait as e:
                             await m.reply_text(str(e))
                             time.sleep(e.x)
-                            continue    
-
-                elif ".ws" in url and  url.endswith(".ws"):
+                            failed_count += 1
+                        continue
+elif ".ws" in url and  url.endswith(".ws"):
                     try:
                         await helper.pdf_download(f"{api_url}utkash-ws?url={url}&authorization={api_token}",f"{name}.html")
                         time.sleep(1)
@@ -1094,9 +1115,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     except FloodWait as e:
                         await m.reply_text(str(e))
                         time.sleep(e.x)
-                        continue    
-                            
-                elif any(ext in url for ext in [".jpg", ".jpeg", ".png"]):
+                        failed_count += 1
+                        continue
+elif any(ext in url for ext in [".jpg", ".jpeg", ".png"]):
                     try:
                         ext = url.split('.')[-1]
                         cmd = f'yt-dlp -o "{name}.{ext}" "{url}"'
@@ -1108,9 +1129,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     except FloodWait as e:
                         await m.reply_text(str(e))
                         time.sleep(e.x)
-                        continue    
-
-                elif any(ext in url for ext in [".mp3", ".wav", ".m4a"]):
+                        failed_count += 1
+                        continue
+elif any(ext in url for ext in [".mp3", ".wav", ".m4a"]):
                     try:
                         ext = url.split('.')[-1]
                         cmd = f'yt-dlp -x --audio-format {ext} -o "{name}.{ext}" "{url}"'
@@ -1121,9 +1142,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     except FloodWait as e:
                         await m.reply_text(str(e))
                         time.sleep(e.x)
-                        continue    
-                    
-                elif 'encrypted.m' in url:    
+                        failed_count += 1
+                        continue
+elif 'encrypted.m' in url:    
                     Show = f"<i><b>Video APPX Encrypted Downloading</b></i>\n<blockquote><b>{str(count).zfill(3)}) {name1}</b></blockquote>"
                     prog = await bot.send_message(channel_id, Show, disable_web_page_preview=True)
                     try:
