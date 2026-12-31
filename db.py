@@ -382,10 +382,13 @@ class Database:
             print(f"Get latest resumable job error: {e}")
             return None
 
-    def get_running_upload_jobs(self):
+    def get_running_upload_jobs(self, bot_username=None):
         try:
             jobs, _ = self._upload_jobs()
-            return list(jobs.find({"status": "running"}).sort("updated_at", 1))
+            query = {"status": "running"}
+            if bot_username:
+                query["bot_username"] = bot_username
+            return list(jobs.find(query).sort("updated_at", 1))
         except Exception as e:
             print(f"List resumable jobs error: {e}")
             return []
