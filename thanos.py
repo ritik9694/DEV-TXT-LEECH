@@ -589,27 +589,43 @@ async def send_vid(bot: Client, m: Message, cc, filename, thumb, name, prog, cha
             dur = int(duration(filename))
             start_time = time.time()
 
+            print(f"[UPLOAD] Starting video upload: {name} ({file_size_mb:.2f} MB)")
             try:
-                sent_message = await bot.send_video(
-                    chat_id=channel_id,
-                    video=filename,
-                    caption=cc,
-                    supports_streaming=True,
-                    height=720,
-                    width=1280,
-                    thumb=thumbnail,
-                    duration=dur,
-                    progress=progress_bar,
-                    progress_args=(reply, start_time)
+                sent_message = await asyncio.wait_for(
+                    bot.send_video(
+                        chat_id=channel_id,
+                        video=filename,
+                        caption=cc,
+                        supports_streaming=True,
+                        height=720,
+                        width=1280,
+                        thumb=thumbnail,
+                        duration=dur,
+                        progress=progress_bar,
+                        progress_args=(reply, start_time)
+                    ),
+                    timeout=900
                 )
-            except Exception:
-                sent_message = await bot.send_document(
-                    chat_id=channel_id,
-                    document=filename,
-                    caption=cc,
-                    progress=progress_bar,
-                    progress_args=(reply, start_time)
+                print(f"[UPLOAD] Video upload completed: {name}")
+            except asyncio.TimeoutError:
+                print(f"[UPLOAD] Video upload timed out after 900 seconds: {name}")
+                raise RuntimeError(
+                    f"Video upload timed out after 15 minutes: {name}. "
+                    "It was not retried automatically to avoid a possible duplicate."
                 )
+            except Exception as upload_error:
+                print(f"[UPLOAD] send_video failed for {name}: {type(upload_error).__name__}: {upload_error}")
+                sent_message = await asyncio.wait_for(
+                    bot.send_document(
+                        chat_id=channel_id,
+                        document=filename,
+                        caption=cc,
+                        progress=progress_bar,
+                        progress_args=(reply, start_time)
+                    ),
+                    timeout=900
+                )
+                print(f"[UPLOAD] Document fallback completed: {name}")
 
             # ✅ Cleanup
             if os.path.exists(filename):
