@@ -1038,7 +1038,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 )
                 ccm = f'[🎵]Audio Id : {str(count).zfill(3)}\n**Audio Title :** `{name1} .mp3`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
                 cchtml = f'[🌐]Html Id : {str(count).zfill(3)}\n**Html Title :** `{name1} .html`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
-                item_marker = f"\\n<code>Ref:{job_id}-{i + 1}</code>"
+                item_marker = f"\n<code>Ref:{job_id}-{i + 1}</code>"
                 cc += item_marker
                 cc1 += item_marker
                 cczip += item_marker
@@ -1092,6 +1092,8 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                                 continue 
                         for msg in failure_msgs:
                             await msg.delete()
+                        if not success:
+                            failed_count += 1
                             
                     else:
                         try:
