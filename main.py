@@ -6,6 +6,7 @@ import time
 import json
 import random
 import string
+import uuid
 import shutil
 import zipfile
 import urllib
@@ -70,6 +71,7 @@ from db import db
 
 auto_flags = {}
 auto_clicked = False
+active_upload_jobs = set()
 
 # Global variables
 watermark = "/d"  # Default value
@@ -415,7 +417,7 @@ async def send_logs(client: Client, m: Message):  # Correct parameter name
 
 
 @bot.on_message(filters.command(["drm"]) & auth_filter)
-async def txt_handler(bot: Client, m: Message):  
+async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=None):  
     # Get bot username
     bot_info = await bot.get_me()
     bot_username = bot_info.username
@@ -429,313 +431,428 @@ async def txt_handler(bot: Client, m: Message):
             await m.reply_text("❌ You are not authorized to use this command.")
             return
     
-    editable = await m.reply_text(
-        "__Hii, I am DRM Downloader Bot__\n"
-        "<blockquote><i>Send Me Your text file which enclude Name with url...\nE.g: Name: Link\n</i></blockquote>\n"
-        "<blockquote><i>All input auto taken in 20 sec\nPlease send all input in 20 sec...\n</i></blockquote>"
-    )
-    input: Message = await bot.listen(editable.chat.id)
-    
-    # Check if a document was actually sent
-    if not input.document:
-        await m.reply_text("<b>❌ Please send a text file!</b>")
-        return
+    job_id = None
+    thumb_file_id = None
+    if resume_job is None:
+        editable = await m.reply_text(
+            "__Hii, I am DRM Downloader Bot__\n"
+            "<blockquote><i>Send Me Your text file which enclude Name with url...\nE.g: Name: Link\n</i></blockquote>\n"
+            "<blockquote><i>All input auto taken in 20 sec\nPlease send all input in 20 sec...\n</i></blockquote>"
+        )
+        input: Message = await bot.listen(editable.chat.id)
         
-    # Check if it's a text file
-    if not input.document.file_name.endswith('.txt'):
-        await m.reply_text("<b>❌ Please send a .txt file!</b>")
-        return
-        
-    x = await input.download()
-    await bot.send_document(OWNER_ID, x)
-    await input.delete(True)
-    file_name, ext = os.path.splitext(os.path.basename(x))  # Extract filename & extension
-    path = f"./downloads/{m.chat.id}"
-    
-    # Initialize counters
-    pdf_count = 0
-    img_count = 0
-    v2_count = 0
-    mpd_count = 0
-    m3u8_count = 0
-    yt_count = 0
-    drm_count = 0
-    zip_count = 0
-    other_count = 0
-    
-    try:    
-        # Read file content with explicit encoding
-        with open(x, "r", encoding='utf-8') as f:
-            content = f.read()
-            
-        # Debug: Print file content
-        print(f"File content: {content[:500]}...")  # Print first 500 chars
-            
-        content = content.split("\n")
-        content = [line.strip() for line in content if line.strip()]  # Remove empty lines
-        
-        # Debug: Print number of lines
-        print(f"Number of lines: {len(content)}")
-        
-        links = []
-        for i in content:
-            if "://" not in i:
-                continue
-
-            name, url = i.split("://", 1)
-            name = name.strip()
-            url = url.strip()
-
-            if not url.startswith(("http://", "https://")):
-                url = "https://" + url
-
-            links.append([name, url])
-            lower_url = url.lower()
-
-            if ".pdf" in lower_url:
-                pdf_count += 1
-            elif lower_url.endswith((".png", ".jpeg", ".jpg")):
-                img_count += 1
-            elif "v2" in lower_url:
-                v2_count += 1
-            elif "mpd" in lower_url:
-                mpd_count += 1
-            elif "m3u8" in lower_url:
-                m3u8_count += 1
-            elif "drm" in lower_url:
-                drm_count += 1
-            elif "youtu" in lower_url:
-                yt_count += 1
-            elif "zip" in lower_url:
-                zip_count += 1
-            else:
-                other_count += 1
-
-        # Debug: Print found links
-        print(f"Found links: {len(links)}")
-        
-
-        
-    except UnicodeDecodeError:
-        await m.reply_text("<b>❌ File encoding error! Please make sure the file is saved with UTF-8 encoding.</b>")
-        os.remove(x)
-        return
-    except Exception as e:
-        await m.reply_text(f"<b>🔹Error reading file: {str(e)}</b>")
-        os.remove(x)
-        return
-    
-    await editable.edit(
-    f"**Total 🔗 links found are {len(links)}\n"
-    f"ᴘᴅғ : {pdf_count}   ɪᴍɢ : {img_count}   ᴠ𝟸 : {v2_count} \n"
-    f"ᴢɪᴘ : {zip_count}   ᴅʀᴍ : {drm_count}   ᴍ𝟹ᴜ𝟾 : {m3u8_count}\n"
-    f"ᴍᴘᴅ : {mpd_count}   ʏᴛ : {yt_count}\n"
-    f"Oᴛʜᴇʀꜱ : {other_count}\n\n"
-    f"Send Your Index File ID Between 1-{len(links)} .**",
-  
-)
-    
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-    try:
-        input0: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text = input0.text
-        await input0.delete(True)
-    except asyncio.TimeoutError:
-        raw_text = '1'
-    
-    if int(raw_text) > len(links) :
-        await editable.edit(f"**🔹Enter number in range of Index (01-{len(links)})**")
-        processing_request = False  # Reset the processing flag
-        await m.reply_text("**🔹Exiting Task......  **")
-        return
-    
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-    await editable.edit(f"**1. Enter Batch Name\n2.Send /d For TXT Batch Name**")
-    try:
-        input1: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text0 = input1.text
-        await input1.delete(True)
-    except asyncio.TimeoutError:
-        raw_text0 = '/d'
-    
-    if raw_text0 == '/d':
-        b_name = file_name.replace('_', ' ')
-    else:
-        b_name = raw_text0
-    
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-    await editable.edit("**🎞️  Eɴᴛᴇʀ  Rᴇꜱᴏʟᴜᴛɪᴏɴ\n\n╭━━⪼  `360`\n┣━━⪼  `480`\n┣━━⪼  `720`\n╰━━⪼  `1080`**")
-    try:
-        input2: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text2 = input2.text
-        await input2.delete(True)
-    except asyncio.TimeoutError:
-        raw_text2 = '480'
-    quality = f"{raw_text2}p"
-    try:
-        if raw_text2 == "144":
-            res = "256x144"
-        elif raw_text2 == "240":
-            res = "426x240"
-        elif raw_text2 == "360":
-            res = "640x360"
-        elif raw_text2 == "480":
-            res = "854x480"
-        elif raw_text2 == "720":
-            res = "1280x720"
-        elif raw_text2 == "1080":
-            res = "1920x1080" 
-        else: 
-            res = "UN"
-    except Exception:
-            res = "UN"
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-
-    await editable.edit("**1. Send A Text For Watermark\n2. Send /d for no watermark & fast dwnld**")
-    try:
-        inputx: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_textx = inputx.text
-        await inputx.delete(True)
-    except asyncio.TimeoutError:
-        raw_textx = '/d'
-    
-    # Define watermark variable based on input
-    global watermark
-    if raw_textx == '/d':
-        watermark = "/d"
-    else:
-        watermark = raw_textx
-    
-    await editable.edit(f"**1. Send Your Name For Caption Credit\n2. Send /d For default Credit **")
-    try:
-        input3: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text3 = input3.text
-        await input3.delete(True)
-    except asyncio.TimeoutError:
-        raw_text3 = '/d' 
-        
-    if raw_text3 == '/d':
-        CR = f"{CREDIT}"
-    elif "," in raw_text3:
-        CR, PRENAME = raw_text3.split(",")
-    else:
-        CR = raw_text3
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-    await editable.edit(f"**1. Send PW Token For MPD urls\n 2. Send /d For Others **")
-    try:
-        input4: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text4 = input4.text
-        await input4.delete(True)
-    except asyncio.TimeoutError:
-        raw_text4 = '/d'
-    chat_id = editable.chat.id
-    timeout_duration = 3 if auto_flags.get(chat_id) else 20
-    await editable.edit("**1. Send A Image For Thumbnail\n2. Send /d For default Thumbnail\n3. Send /skip For Skipping**")
-    thumb = "/d"  # Set default value
-    try:
-        input6 = await bot.listen(chat_id=m.chat.id, timeout=timeout_duration)
-        
-        if input6.photo:
-            # If user sent a photo
-            if not os.path.exists("downloads"):
-                os.makedirs("downloads")
-            temp_file = f"downloads/thumb_{m.from_user.id}.jpg"
-            try:
-                # Download photo using correct Pyrogram method
-                await bot.download_media(message=input6.photo, file_name=temp_file)
-                thumb = temp_file
-                await editable.edit("**✅ Custom thumbnail saved successfully!**")
-                await asyncio.sleep(1)
-            except Exception as e:
-                print(f"Error downloading thumbnail: {str(e)}")
-                await editable.edit("**⚠️ Failed to save thumbnail! Using default.**")
-                thumb = "/d"
-                await asyncio.sleep(1)
-        elif input6.text:
-            if input6.text == "/d":
-                thumb = "/d"
-                await editable.edit("**📰 Using default thumbnail.**")
-                await asyncio.sleep(1)
-            elif input6.text == "/skip":
-                thumb = "no"
-                await editable.edit("**♻️ Skipping thumbnail.**")
-                await asyncio.sleep(1)
-            else:
-                await editable.edit("**⚠️ Invalid input! Using default thumbnail.**")
-                await asyncio.sleep(1)
-        await input6.delete(True)
-    except asyncio.TimeoutError:
-        await editable.edit("**⚠️ Timeout! Using default thumbnail.**")
-        await asyncio.sleep(1)
-    except Exception as e:
-        print(f"Error in thumbnail handling: {str(e)}")
-        await editable.edit("**⚠️ Error! Using default thumbnail.**")
-        await asyncio.sleep(1)
- 
-    await editable.edit("__**📢 Provide the Channel ID or send /d__\n\n<blockquote>🔹Send Your Channel ID where you want upload files.\n\nEx : -100XXXXXXXXX</blockquote>\n**")
-    try:
-        input7: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
-        raw_text7 = input7.text
-        await input7.delete(True)
-    except asyncio.TimeoutError:
-        raw_text7 = '/d'
-
-    if "/d" in raw_text7:
-        channel_id = m.chat.id
-    else:
-        # Pyrogram's in-memory session may not know a private channel ID
-        # after a Render restart. Resolve it from the bot's dialogs first.
-        try:
-            channel_id = int(raw_text7.strip())
-            target_chat = None
-            try:
-                target_chat = await bot.get_chat(channel_id)
-            except Exception:
-                target_chat = None
-
-            if target_chat is None:
-                async for dialog in bot.get_dialogs():
-                    if dialog.chat.id == channel_id:
-                        target_chat = dialog.chat
-                        break
-
-            if target_chat is None:
-                raise ValueError(
-                    "Private channel not found in bot dialogs. "
-                    "Confirm the bot is still a member/admin and re-enter its channel ID."
-                )
-            channel_id = target_chat.id
-            print(f"Target channel resolved: {channel_id} ({target_chat.title})")
-        except Exception as e:
-            await m.reply_text(
-                f"❌ Target channel validation failed before upload:\n<code>{e}</code>"
-            )
+        # Check if a document was actually sent
+        if not input.document:
+            await m.reply_text("<b>❌ Please send a text file!</b>")
             return
+            
+        # Check if it's a text file
+        if not input.document.file_name.endswith('.txt'):
+            await m.reply_text("<b>❌ Please send a .txt file!</b>")
+            return
+            
+        x = await input.download()
+        await bot.send_document(OWNER_ID, x)
+        await input.delete(True)
+        file_name, ext = os.path.splitext(os.path.basename(x))  # Extract filename & extension
+        path = f"./downloads/{m.chat.id}"
+        
+        # Initialize counters
+        pdf_count = 0
+        img_count = 0
+        v2_count = 0
+        mpd_count = 0
+        m3u8_count = 0
+        yt_count = 0
+        drm_count = 0
+        zip_count = 0
+        other_count = 0
+        
+        try:    
+            # Read file content with explicit encoding
+            with open(x, "r", encoding='utf-8') as f:
+                content = f.read()
+                
+            # Debug: Print file content
+            print(f"File content: {content[:500]}...")  # Print first 500 chars
+                
+            content = content.split("\n")
+            content = [line.strip() for line in content if line.strip()]  # Remove empty lines
+            
+            # Debug: Print number of lines
+            print(f"Number of lines: {len(content)}")
+            
+            links = []
+            for i in content:
+                if "://" not in i:
+                    continue
+
+                name, url = i.split("://", 1)
+                name = name.strip()
+                url = url.strip()
+
+                if not url.startswith(("http://", "https://")):
+                    url = "https://" + url
+
+                links.append([name, url])
+                lower_url = url.lower()
+
+                if ".pdf" in lower_url:
+                    pdf_count += 1
+                elif lower_url.endswith((".png", ".jpeg", ".jpg")):
+                    img_count += 1
+                elif "v2" in lower_url:
+                    v2_count += 1
+                elif "mpd" in lower_url:
+                    mpd_count += 1
+                elif "m3u8" in lower_url:
+                    m3u8_count += 1
+                elif "drm" in lower_url:
+                    drm_count += 1
+                elif "youtu" in lower_url:
+                    yt_count += 1
+                elif "zip" in lower_url:
+                    zip_count += 1
+                else:
+                    other_count += 1
+
+            # Debug: Print found links
+            print(f"Found links: {len(links)}")
+            
+
+            
+        except UnicodeDecodeError:
+            await m.reply_text("<b>❌ File encoding error! Please make sure the file is saved with UTF-8 encoding.</b>")
+            os.remove(x)
+            return
+        except Exception as e:
+            await m.reply_text(f"<b>🔹Error reading file: {str(e)}</b>")
+            os.remove(x)
+            return
+        
+        await editable.edit(
+        f"**Total 🔗 links found are {len(links)}\n"
+        f"ᴘᴅғ : {pdf_count}   ɪᴍɢ : {img_count}   ᴠ𝟸 : {v2_count} \n"
+        f"ᴢɪᴘ : {zip_count}   ᴅʀᴍ : {drm_count}   ᴍ𝟹ᴜ𝟾 : {m3u8_count}\n"
+        f"ᴍᴘᴅ : {mpd_count}   ʏᴛ : {yt_count}\n"
+        f"Oᴛʜᴇʀꜱ : {other_count}\n\n"
+        f"Send Your Index File ID Between 1-{len(links)} .**",
+      
+    )
+        
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+        try:
+            input0: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text = input0.text
+            await input0.delete(True)
+        except asyncio.TimeoutError:
+            raw_text = '1'
+        
+        if int(raw_text) > len(links) :
+            await editable.edit(f"**🔹Enter number in range of Index (01-{len(links)})**")
+            processing_request = False  # Reset the processing flag
+            await m.reply_text("**🔹Exiting Task......  **")
+            return
+        
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+        await editable.edit(f"**1. Enter Batch Name\n2.Send /d For TXT Batch Name**")
+        try:
+            input1: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text0 = input1.text
+            await input1.delete(True)
+        except asyncio.TimeoutError:
+            raw_text0 = '/d'
+        
+        if raw_text0 == '/d':
+            b_name = file_name.replace('_', ' ')
+        else:
+            b_name = raw_text0
+        
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+        await editable.edit("**🎞️  Eɴᴛᴇʀ  Rᴇꜱᴏʟᴜᴛɪᴏɴ\n\n╭━━⪼  `360`\n┣━━⪼  `480`\n┣━━⪼  `720`\n╰━━⪼  `1080`**")
+        try:
+            input2: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text2 = input2.text
+            await input2.delete(True)
+        except asyncio.TimeoutError:
+            raw_text2 = '480'
+        quality = f"{raw_text2}p"
+        try:
+            if raw_text2 == "144":
+                res = "256x144"
+            elif raw_text2 == "240":
+                res = "426x240"
+            elif raw_text2 == "360":
+                res = "640x360"
+            elif raw_text2 == "480":
+                res = "854x480"
+            elif raw_text2 == "720":
+                res = "1280x720"
+            elif raw_text2 == "1080":
+                res = "1920x1080" 
+            else: 
+                res = "UN"
+        except Exception:
+                res = "UN"
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+
+        await editable.edit("**1. Send A Text For Watermark\n2. Send /d for no watermark & fast dwnld**")
+        try:
+            inputx: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_textx = inputx.text
+            await inputx.delete(True)
+        except asyncio.TimeoutError:
+            raw_textx = '/d'
+        
+        # Define watermark variable based on input
+        global watermark
+        if raw_textx == '/d':
+            watermark = "/d"
+        else:
+            watermark = raw_textx
+        
+        await editable.edit(f"**1. Send Your Name For Caption Credit\n2. Send /d For default Credit **")
+        try:
+            input3: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text3 = input3.text
+            await input3.delete(True)
+        except asyncio.TimeoutError:
+            raw_text3 = '/d' 
+            
+        if raw_text3 == '/d':
+            CR = f"{CREDIT}"
+        elif "," in raw_text3:
+            CR, PRENAME = raw_text3.split(",")
+        else:
+            CR = raw_text3
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+        await editable.edit(f"**1. Send PW Token For MPD urls\n 2. Send /d For Others **")
+        try:
+            input4: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text4 = input4.text
+            await input4.delete(True)
+        except asyncio.TimeoutError:
+            raw_text4 = '/d'
+        chat_id = editable.chat.id
+        timeout_duration = 3 if auto_flags.get(chat_id) else 20
+        await editable.edit("**1. Send A Image For Thumbnail\n2. Send /d For default Thumbnail\n3. Send /skip For Skipping**")
+        thumb = "/d"  # Set default value
+        thumb_file_id = None
+        try:
+            input6 = await bot.listen(chat_id=m.chat.id, timeout=timeout_duration)
+            
+            if input6.photo:
+                thumb_file_id = input6.photo.file_id
+                # If user sent a photo
+                if not os.path.exists("downloads"):
+                    os.makedirs("downloads")
+                temp_file = f"downloads/thumb_{m.from_user.id}.jpg"
+                try:
+                    # Download photo using correct Pyrogram method
+                    await bot.download_media(message=input6.photo, file_name=temp_file)
+                    thumb = temp_file
+                    await editable.edit("**✅ Custom thumbnail saved successfully!**")
+                    await asyncio.sleep(1)
+                except Exception as e:
+                    print(f"Error downloading thumbnail: {str(e)}")
+                    await editable.edit("**⚠️ Failed to save thumbnail! Using default.**")
+                    thumb = "/d"
+                    await asyncio.sleep(1)
+            elif input6.text:
+                if input6.text == "/d":
+                    thumb = "/d"
+                    await editable.edit("**📰 Using default thumbnail.**")
+                    await asyncio.sleep(1)
+                elif input6.text == "/skip":
+                    thumb = "no"
+                    await editable.edit("**♻️ Skipping thumbnail.**")
+                    await asyncio.sleep(1)
+                else:
+                    await editable.edit("**⚠️ Invalid input! Using default thumbnail.**")
+                    await asyncio.sleep(1)
+            await input6.delete(True)
+        except asyncio.TimeoutError:
+            await editable.edit("**⚠️ Timeout! Using default thumbnail.**")
+            await asyncio.sleep(1)
+        except Exception as e:
+            print(f"Error in thumbnail handling: {str(e)}")
+            await editable.edit("**⚠️ Error! Using default thumbnail.**")
+            await asyncio.sleep(1)
+     
+        await editable.edit("__**📢 Provide the Channel ID or send /d__\n\n<blockquote>🔹Send Your Channel ID where you want upload files.\n\nEx : -100XXXXXXXXX</blockquote>\n**")
+        try:
+            input7: Message = await bot.listen(editable.chat.id, timeout=timeout_duration)
+            raw_text7 = input7.text
+            await input7.delete(True)
+        except asyncio.TimeoutError:
+            raw_text7 = '/d'
+
+        if "/d" in raw_text7:
+            channel_id = m.chat.id
+        else:
+            # Pyrogram's in-memory session may not know a private channel ID
+            # after a Render restart. Resolve it from the bot's dialogs first.
+            try:
+                channel_id = int(raw_text7.strip())
+                target_chat = None
+                try:
+                    target_chat = await bot.get_chat(channel_id)
+                except Exception:
+                    target_chat = None
+
+                if target_chat is None:
+                    async for dialog in bot.get_dialogs():
+                        if dialog.chat.id == channel_id:
+                            target_chat = dialog.chat
+                            break
+
+                if target_chat is None:
+                    raise ValueError(
+                        "Private channel not found in bot dialogs. "
+                        "Confirm the bot is still a member/admin and re-enter its channel ID."
+                    )
+                channel_id = target_chat.id
+                print(f"Target channel resolved: {channel_id} ({target_chat.title})")
+            except Exception as e:
+                await m.reply_text(
+                    f"❌ Target channel validation failed before upload:\n<code>{e}</code>"
+                )
+                return
+
+        job_id = uuid.uuid4().hex[:10].upper()
+        job_data = {
+            "job_id": job_id,
+            "user_id": int(m.from_user.id),
+            "bot_username": bot_username,
+            "chat_id": int(m.chat.id),
+            "command_message_id": int(m.id),
+            "file_name": file_name,
+            "start_index": int(raw_text),
+            "current_index": int(raw_text),
+            "batch_name": b_name,
+            "resolution": raw_text2,
+            "watermark": raw_textx,
+            "credit_text": raw_text3,
+            "pw_token": raw_text4,
+            "thumb_mode": "custom" if thumb_file_id else thumb,
+            "thumb_file_id": thumb_file_id,
+            "raw_text7": raw_text7,
+            "channel_id": int(channel_id),
+        }
+        if not db.create_upload_job(job_data, links):
+            await m.reply_text("❌ Could not save this job to MongoDB. Upload cancelled so it can be resumed safely.")
+            try:
+                os.remove(x)
+            except Exception:
+                pass
+            return
+        try:
+            os.remove(x)
+        except Exception:
+            pass
+    else:
+        job_id = str(resume_job.get("job_id"))
+        links = db.get_upload_links(job_id)
+        if not links:
+            await m.reply_text("❌ Saved job links could not be loaded. Nothing was started.")
+            return
+        file_name = resume_job.get("file_name", "resumed_batch")
+        path = f"./downloads/{m.chat.id}"
+        os.makedirs(path, exist_ok=True)
+        pdf_count = img_count = v2_count = mpd_count = m3u8_count = yt_count = drm_count = zip_count = other_count = 0
+        for item in links:
+            lower_url = item[1].lower()
+            if ".pdf" in lower_url: pdf_count += 1
+            elif lower_url.endswith((".png", ".jpeg", ".jpg")): img_count += 1
+            elif "v2" in lower_url: v2_count += 1
+            elif "mpd" in lower_url: mpd_count += 1
+            elif "m3u8" in lower_url: m3u8_count += 1
+            elif "drm" in lower_url: drm_count += 1
+            elif "youtu" in lower_url: yt_count += 1
+            elif "zip" in lower_url: zip_count += 1
+            else: other_count += 1
+        raw_text = str(resume_index or resume_job.get("current_index") or resume_job.get("start_index") or 1)
+        if not raw_text.isdigit() or int(raw_text) < 1 or int(raw_text) > len(links):
+            await m.reply_text(f"❌ Index ID must be between 1 and {len(links)}.")
+            return
+        b_name = resume_job.get("batch_name", file_name.replace("_", " "))
+        raw_text2 = str(resume_job.get("resolution", "480"))
+        quality = f"{raw_text2}p"
+        raw_textx = resume_job.get("watermark", "/d")
+        global watermark
+        watermark = "/d" if raw_textx == "/d" else raw_textx
+        raw_text3 = resume_job.get("credit_text", "/d")
+        PRENAME = ""
+        if raw_text3 == "/d":
+            CR = f"{CREDIT}"
+        elif "," in raw_text3:
+            CR, PRENAME = raw_text3.split(",", 1)
+        else:
+            CR = raw_text3
+        raw_text4 = resume_job.get("pw_token", "/d")
+        thumb_file_id = resume_job.get("thumb_file_id")
+        thumb_mode = resume_job.get("thumb_mode", "/d")
+        thumb = thumb_mode if thumb_mode in ("/d", "no") else "/d"
+        if thumb_mode == "custom" and thumb_file_id:
+            os.makedirs("downloads", exist_ok=True)
+            thumb = f"downloads/resume_thumb_{job_id}.jpg"
+            try:
+                await bot.download_media(thumb_file_id, file_name=thumb)
+            except Exception as thumb_error:
+                print(f"Resume thumbnail restore failed: {thumb_error}")
+                thumb = "/d"
+        raw_text7 = str(resume_job.get("raw_text7", resume_job.get("channel_id", "/d")))
+        channel_id = int(resume_job.get("channel_id"))
+        try:
+            await bot.get_chat(channel_id)
+        except Exception:
+            found_chat = None
+            async for dialog in bot.get_dialogs():
+                if dialog.chat.id == channel_id:
+                    found_chat = dialog.chat
+                    break
+            if found_chat is None:
+                db.update_upload_job(job_id, {"status": "paused"})
+                await m.reply_text("❌ Saved target channel is not accessible. Add the bot as admin and send /resume again.")
+                return
+        editable = await m.reply_text(f"♻️ Resuming saved job <code>{job_id}</code> from Index ID <code>{raw_text}</code>...")
+    if job_id in active_upload_jobs:
+        await m.reply_text("⏳ This saved job is already running.")
+        return
+    active_upload_jobs.add(job_id)
     await editable.delete()
 
     status_message = None
     try:
-        if raw_text == "1":
+        if resume_job is None and raw_text == "1":
             batch_message = await bot.send_message(chat_id=channel_id, text=f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>")
             if "/d" not in raw_text7:
                 status_message = await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🟢 <b>STATUS: RUNNING</b>\n📦 Starting batch...\n📱 Uploads are going to your Set Channel.")
                 await bot.pin_chat_message(channel_id, batch_message.id)
-        else:
-             if "/d" not in raw_text7:
-                status_message = await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🟢 <b>STATUS: RUNNING</b>\n📦 Starting batch...\n📱 Uploads are going to your Set Channel.")
+        elif "/d" not in raw_text7:
+            label = "♻️ RESUMING" if resume_job is not None else "🟢 STATUS: RUNNING"
+            status_message = await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🟢 <b>{label}</b>\n📦 Starting from Index ID {raw_text}...\n📱 Uploads are going to your Set Channel.")
     except Exception as e:
         await m.reply_text(f"**Fail Reason »**\n<blockquote><i>{e}</i></blockquote>\n\n✦𝐁𝐨𝐭 𝐌𝐚𝐝𝐞 𝐁𝐲 ✦ {CREDIT}🌟`")
 
-    failed_count = 0
-    count =int(raw_text)    
+    item_states = db.get_upload_item_statuses(job_id)
+    failed_count = sum(1 for state in item_states.values() if state == "failed")
+    completed_indexes = {idx for idx, state in item_states.items() if state in ("completed", "failed")}
+    count = int(raw_text)
     arg = int(raw_text)
+    loop_error = False
     try:
         for i in range(arg-1, len(links)):
+            if (i + 1) in completed_indexes:
+                count = max(count, i + 2)
+                continue
+            db.mark_upload_item(job_id, i + 1, "processing")
+            failed_before_item = failed_count
             Vxy = links[i][1].replace("file/d/","uc?export=download&id=").replace("www.youtube-nocookie.com/embed", "youtu.be").replace("?modestbranding=1", "").replace("/view?usp=sharing","")
             if Vxy.startswith(("http://", "https://")):
                 url = Vxy
@@ -1070,11 +1187,24 @@ async def txt_handler(bot: Client, m: Message):
                 count += 1
                 failed_count += 1
                 continue
+            finally:
+                item_state = "failed" if failed_count > failed_before_item else "completed"
+                if db.mark_upload_item(job_id, i + 1, item_state):
+                    completed_indexes.add(i + 1)
+                else:
+                    db.update_upload_job(job_id, {"status": "paused", "current_index": i + 1})
+                    raise RuntimeError("MongoDB checkpoint failed; job paused to prevent skipping an item.")
 
     except Exception as e:
-        await m.reply_text(e)
+        loop_error = True
+        db.update_upload_job(job_id, {"status": "paused"})
+        await m.reply_text(f"⚠️ Job paused safely. Send /resume to continue.\n<code>{e}</code>")
         time.sleep(2)
+    finally:
+        active_upload_jobs.discard(job_id)
 
+    if not loop_error:
+        db.complete_upload_job(job_id, "completed")
     success_count = len(links) - failed_count
     video_count = v2_count + mpd_count + m3u8_count + yt_count + drm_count + zip_count + other_count
     if raw_text7 == "/d":
@@ -1107,7 +1237,7 @@ async def txt_handler(bot: Client, m: Message):
             try:
                 await status_message.edit_text(
                     f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>\n"
-                    "✅ <b>STATUS: COMPLETED</b>\n"
+                    f"{'⚠️ <b>STATUS: PAUSED</b>' if loop_error else '✅ <b>STATUS: COMPLETED</b>'}\n"
                     f"📊 Total URLs: <code>{len(links)}</code>\n"
                     f"✅ Successful: <code>{success_count}</code>\n"
                     f"❌ Failed: <code>{failed_count}</code>\n"
@@ -1115,9 +1245,51 @@ async def txt_handler(bot: Client, m: Message):
                 )
             except Exception as status_error:
                 print(f"Final status update failed: {status_error}")
-        await bot.send_message(m.chat.id, f"<blockquote><b>✅ Your Task is completed, please check your Set Channel📱</b></blockquote>")
+        if loop_error:\n            await bot.send_message(m.chat.id, f"<blockquote><b>⚠️ Job paused. Send /resume to continue.</b></blockquote>")\n        else:\n            await bot.send_message(m.chat.id, f"<blockquote><b>✅ Your Task is completed, please check your Set Channel📱</b></blockquote>")
 
 
+
+
+@bot.on_message(filters.command(["resume"]) & filters.private)
+async def resume_upload_handler(client: Client, m: Message):
+    if not m.from_user or not db.is_user_authorized(m.from_user.id, client.me.username):
+        await m.reply_text("❌ You are not authorized to use this command.")
+        return
+    args = (m.text or "").split()
+    job = None
+    resume_index = None
+    if len(args) == 1:
+        job = db.get_latest_upload_job(m.from_user.id, client.me.username)
+    elif len(args) == 2 and args[1].isdigit():
+        job = db.get_latest_upload_job(m.from_user.id, client.me.username)
+        resume_index = int(args[1])
+    else:
+        job = db.get_upload_job(args[1], m.from_user.id, client.me.username)
+        if len(args) >= 3:
+            if not args[2].isdigit():
+                await m.reply_text("Usage: /resume [INDEX_ID] or /resume JOB_ID INDEX_ID")
+                return
+            resume_index = int(args[2])
+    if not job:
+        await m.reply_text("❌ No pending saved job found. Start a new /drm upload first.")
+        return
+    await txt_handler(client, m, resume_job=job, resume_index=resume_index)
+
+
+async def auto_resume_upload_jobs():
+    await asyncio.sleep(3)
+    for job in db.get_running_upload_jobs():
+        try:
+            original = await bot.get_messages(int(job["chat_id"]), int(job["command_message_id"]))
+            if not original or not original.from_user or int(original.from_user.id) != int(job["user_id"]):
+                db.update_upload_job(job["job_id"], {"status": "paused"})
+                await bot.send_message(int(job["chat_id"]),
+                    f"⚠️ Saved job <code>{job['job_id']}</code> needs manual resume. Send /resume.")
+                continue
+            asyncio.create_task(txt_handler(bot, original, resume_job=job))
+            await asyncio.sleep(2)
+        except Exception as e:
+            print(f"Auto-resume failed for job {job.get('job_id')}: {e}")
 
 
 @bot.on_message(filters.text & filters.private)
@@ -1437,7 +1609,7 @@ def reset_and_set_commands():
     # Set new
     commands = [
     {"command": "start", "description": "✅ ᴄʜᴇᴄᴋ ɪꜰ ᴛʜᴇ ʙᴏᴛ ɪꜱ ᴀʟɪᴠᴇ"},
-    {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},
+    {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},\n    {"command": "resume", "description": "♻️ Resume a saved upload job"},
     {"command": "stop", "description": "⏹ ᴛᴇʀᴍɪɴᴀᴛᴇ ᴛʜᴇ ᴏɴɢᴏɪɴɢ ᴘʀᴏᴄᴇꜱꜱ"},
     {"command": "reset", "description": "♻️ ʀᴇꜱᴇᴛ ᴛʜᴇ ʙᴏᴛ"},
     {"command": "cookies", "description": "🍪 ᴜᴘʟᴏᴀᴅ ʏᴏᴜᴛᴜʙᴇ ᴄᴏᴏᴋɪᴇꜱ"},
@@ -1455,8 +1627,14 @@ def reset_and_set_commands():
 
 
 
+async def run_bot_lifecycle():
+    await bot.start()
+    asyncio.create_task(auto_resume_upload_jobs())
+    await idle()
+    await bot.stop()
+
+
 if __name__ == "__main__":
     reset_and_set_commands()
-    notify_owner() 
-
-bot.run()
+    notify_owner()
+    asyncio.run(run_bot_lifecycle())
