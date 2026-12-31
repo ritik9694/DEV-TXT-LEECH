@@ -331,6 +331,99 @@ class Database:
             print(f"{Fore.RED}List bot usernames error: {str(e)}{Style.RESET_ALL}")
             return ["ugdevbot"]
 
+
+    # Persistent resumable uploader jobs (links are stored as separate documents
+    # to avoid MongoDB's 16 MB per-document limit).
+    def _upload_jobs(self):
+        jobs = self.db["upload_jobs"]
+        items = self.db["upload_job_items"]
+        jobs.create_index([("user_id", 1), ("bot_username", 1), ("status", 1), ("updated_at", -1)], name="upload_job_lookup")
+        items.create_index([("job_id", 1), ("index", 1)], unique=True, name="upload_job_item")
+        return jobs, items
+
+    def create_upload_job(self, job: dict, links: list) -> bool:
+        try:
+            jobs, items = self._upload_jobs()
+            now = datetime.utcnow()
+            document = dict(job)
+            document.update({"created_at": now, "updated_at": now, "status": "running"})
+            jobs.insert_one(document)
+            if links:
+                items.insert_many([
+                    {"job_id": document["job_id"], "index": idx + 1,
+                     "name": str(item[0]), "url": str(item[1]), "status": "pending"}
+                    for idx, item in enumerate(links)
+                ], ordered=True)
+            return True
+        except Exception as e:
+            print(f"Create resumable job error: {e}")
+            return False
+
+    def get_upload_job(self, job_id: str, user_id: int, bot_username: str):
+        try:
+            jobs, _ = self._upload_jobs()
+            return jobs.find_one({"job_id": str(job_id), "user_id": int(user_id),
+                                  "bot_username": bot_username,
+                                  "status": {"$in": ["running", "paused"]}})
+        except Exception as e:
+            print(f"Get resumable job error: {e}")
+            return None
+
+    def get_latest_upload_job(self, user_id: int, bot_username: str):
+        try:
+            jobs, _ = self._upload_jobs()
+            return jobs.find_one({"user_id": int(user_id), "bot_username": bot_username,
+                                  "status": {"$in": ["running", "paused"]}},
+                                 sort=[("updated_at", -1)])
+        except Exception as e:
+            print(f"Get latest resumable job error: {e}")
+            return None
+
+    def get_running_upload_jobs(self):
+        try:
+            jobs, _ = self._upload_jobs()
+            return list(jobs.find({"status": "running"}).sort("updated_at", 1))
+        except Exception as e:
+            print(f"List resumable jobs error: {e}")
+            return []
+
+    def get_upload_links(self, job_id: str):
+        try:
+            _, items = self._upload_jobs()
+            return [[row["name"], row["url"]] for row in items.find(
+                {"job_id": str(job_id)}).sort("index", 1)]
+        except Exception as e:
+            print(f"Get resumable job links error: {e}")
+            return []
+
+    def mark_upload_item(self, job_id: str, index: int, status: str):
+        try:
+            jobs, items = self._upload_jobs()
+            now = datetime.utcnow()
+            items.update_one({"job_id": str(job_id), "index": int(index)},
+                             {"$set": {"status": status, "updated_at": now}})
+            jobs.update_one({"job_id": str(job_id)},
+                            {"$set": {"current_index": int(index) + 1,
+                                      "updated_at": now}})
+            return True
+        except Exception as e:
+            print(f"Update resumable item error: {e}")
+            return False
+
+    def update_upload_job(self, job_id: str, fields: dict):
+        try:
+            jobs, _ = self._upload_jobs()
+            fields = dict(fields)
+            fields["updated_at"] = datetime.utcnow()
+            jobs.update_one({"job_id": str(job_id)}, {"$set": fields})
+            return True
+        except Exception as e:
+            print(f"Update resumable job error: {e}")
+            return False
+
+    def complete_upload_job(self, job_id: str, status: str = "completed"):
+        return self.update_upload_job(job_id, {"status": status, "completed_at": datetime.utcnow()})
+
     async def cleanup_expired_users(self, bot) -> int:
         """
         Clean up expired users and notify them
