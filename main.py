@@ -759,7 +759,8 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         job_id = str(resume_job.get("job_id"))
         links = db.get_upload_links(job_id)
         if not links:
-            await m.reply_text("❌ Saved job links could not be loaded. Nothing was started.")
+            db.complete_upload_job(job_id, "completed")
+            await m.reply_text("ℹ️ Saved job has no remaining link records; it was closed safely.")
             return
         file_name = resume_job.get("file_name", "resumed_batch")
         path = f"./downloads/{m.chat.id}"
@@ -776,8 +777,11 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             elif "youtu" in lower_url: yt_count += 1
             elif "zip" in lower_url: zip_count += 1
             else: other_count += 1
-        raw_text = str(resume_index or resume_job.get("current_index") or resume_job.get("start_index") or 1)
-        if not raw_text.isdigit() or int(raw_text) < 1 or int(raw_text) > len(links):
+        saved_index = int(resume_index or resume_job.get("current_index") or resume_job.get("start_index") or 1)
+        if resume_index is None and saved_index > len(links):
+            saved_index = len(links)
+        raw_text = str(saved_index)
+        if saved_index < 1 or saved_index > len(links):
             await m.reply_text(f"❌ Index ID must be between 1 and {len(links)}.")
             return
         b_name = resume_job.get("batch_name", file_name.replace("_", " "))
