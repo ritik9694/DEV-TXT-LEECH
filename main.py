@@ -999,14 +999,14 @@ async def txt_handler(bot: Client, m: Message):
                             await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
                             count += 1
                         else:
-                            await bot.send_message(channel_id, f'⚠️**Downloading Failed**⚠️\n**Name** =>> `{str(count).zfill(3)} {name1}`\n**Url** =>> {link0}\n\n<blockquote><i><b>Failed Reason: {str(e)}</b></i></blockquote>', disable_web_page_preview=True)
+                            await bot.send_message(channel_id, f"❌ {str(count).zfill(3)} — {'PDF' if '.pdf' in link0.lower() else 'Download'} failed")
                             failed_count += 1
                             count += 1
                             continue
                         
                         
                     except Exception as e:
-                        await bot.send_message(channel_id, f'⚠️**Downloading Failed**⚠️\n**Name** =>> `{str(count).zfill(3)} {name1}`\n**Url** =>> {link0}\n\n<blockquote><i><b>Failed Reason: {str(e)}</b></i></blockquote>', disable_web_page_preview=True)
+                        await bot.send_message(channel_id, f"❌ {str(count).zfill(3)} — {'PDF' if '.pdf' in link0.lower() else 'Download'} failed")
                         count += 1
                         failed_count += 1
                         continue
@@ -1037,7 +1037,7 @@ async def txt_handler(bot: Client, m: Message):
                     time.sleep(1)
                 
             except Exception as e:
-                await bot.send_message(channel_id, f'⚠️**Downloading Failed**⚠️\n**Name** =>> `{str(count).zfill(3)} {name1}`\n**Url** =>> {link0}\n\n<blockquote><i><b>Failed Reason: {str(e)}</b></i></blockquote>', disable_web_page_preview=True)
+                await bot.send_message(channel_id, f"❌ {str(count).zfill(3)} — {'PDF' if '.pdf' in link0.lower() else 'Download'} failed")
                 helper.cleanup_task_files(name)
                 count += 1
                 failed_count += 1
