@@ -1056,8 +1056,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                         await m.reply_text(str(e))
                         time.sleep(e.x)
                         failed_count += 1
-                        continue
-elif ".pdf" in url:
+                        continue    
+  
+                elif ".pdf" in url:
                     if "cwmediabkt99" in url:
                         max_retries = 3  # Define the maximum number of retries
                         retry_delay = 4  # Delay between retries in seconds
@@ -1104,8 +1105,9 @@ elif ".pdf" in url:
                             await m.reply_text(str(e))
                             time.sleep(e.x)
                             failed_count += 1
-                        continue
-elif ".ws" in url and  url.endswith(".ws"):
+                            continue    
+
+                elif ".ws" in url and  url.endswith(".ws"):
                     try:
                         await helper.pdf_download(f"{api_url}utkash-ws?url={url}&authorization={api_token}",f"{name}.html")
                         time.sleep(1)
@@ -1116,8 +1118,9 @@ elif ".ws" in url and  url.endswith(".ws"):
                         await m.reply_text(str(e))
                         time.sleep(e.x)
                         failed_count += 1
-                        continue
-elif any(ext in url for ext in [".jpg", ".jpeg", ".png"]):
+                        continue    
+                            
+                elif any(ext in url for ext in [".jpg", ".jpeg", ".png"]):
                     try:
                         ext = url.split('.')[-1]
                         cmd = f'yt-dlp -o "{name}.{ext}" "{url}"'
@@ -1130,8 +1133,9 @@ elif any(ext in url for ext in [".jpg", ".jpeg", ".png"]):
                         await m.reply_text(str(e))
                         time.sleep(e.x)
                         failed_count += 1
-                        continue
-elif any(ext in url for ext in [".mp3", ".wav", ".m4a"]):
+                        continue    
+
+                elif any(ext in url for ext in [".mp3", ".wav", ".m4a"]):
                     try:
                         ext = url.split('.')[-1]
                         cmd = f'yt-dlp -x --audio-format {ext} -o "{name}.{ext}" "{url}"'
@@ -1143,8 +1147,9 @@ elif any(ext in url for ext in [".mp3", ".wav", ".m4a"]):
                         await m.reply_text(str(e))
                         time.sleep(e.x)
                         failed_count += 1
-                        continue
-elif 'encrypted.m' in url:    
+                        continue    
+                    
+                elif 'encrypted.m' in url:    
                     Show = f"<i><b>Video APPX Encrypted Downloading</b></i>\n<blockquote><b>{str(count).zfill(3)}) {name1}</b></blockquote>"
                     prog = await bot.send_message(channel_id, Show, disable_web_page_preview=True)
                     try:
