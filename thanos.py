@@ -358,7 +358,8 @@ async def download_video(url, cmd, name, progress_callback=None):
     """Download with HLS-safe native fragments and recover from stalled transfers."""
     max_retries = 2
     download_timeout = 20 * 60
-    inactivity_timeout = 120
+    inactivity_timeout = 240
+    progress_stall_timeout = 240
     base_name = os.path.splitext(name)[0]
     candidates = [
         name,
@@ -399,6 +400,8 @@ async def download_video(url, cmd, name, progress_callback=None):
             start_new_session=True,
         )
         last_output = [time.monotonic()]
+        last_progress = [time.monotonic()]
+        last_percent = [-1.0]
 
         async def consume_progress():
             last_update = 0.0
@@ -412,6 +415,9 @@ async def download_video(url, cmd, name, progress_callback=None):
                 if not match:
                     continue
                 percent = float(match.group(1))
+                if percent > last_percent[0] + 0.05:
+                    last_percent[0] = percent
+                    last_progress[0] = time.monotonic()
                 speed_match = re.search(r"\bat\s+([^\s]+)", output)
                 eta_match = re.search(r"\bETA\s+([^\s]+)", output)
                 now = time.monotonic()
@@ -438,6 +444,9 @@ async def download_video(url, cmd, name, progress_callback=None):
                 break
             if now - last_output[0] >= inactivity_timeout:
                 timeout_reason = f"no downloader output for {inactivity_timeout}s"
+                break
+            if is_hls and now - last_progress[0] >= progress_stall_timeout:
+                timeout_reason = f"HLS progress unchanged at {last_percent[0]:.1f}% for {progress_stall_timeout}s"
                 break
             await asyncio.sleep(5)
 
