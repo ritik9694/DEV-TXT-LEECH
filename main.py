@@ -1042,7 +1042,22 @@ async def txt_handler(bot: Client, m: Message):
                 else:
                     Show = f"<i><b>📥 Fast Video Downloading</b></i>\n<blockquote><b>{str(count).zfill(3)}) {name1}</b></blockquote>"
                     prog = await bot.send_message(channel_id, Show, disable_web_page_preview=True)
-                    res_file = await helper.download_video(url, cmd, name)
+                    async def update_download_progress(percent, speed, eta):
+                        if status_message:
+                            await status_message.edit_text(
+                                f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>\\n"
+                                "🟢 <b>STATUS: RUNNING</b>\\n"
+                                f"📊 Progress: <code>{count - arg + 1}/{len(links) - arg + 1}</code>\\n"
+                                f"📥 Downloading: <code>{percent:.1f}%</code>\\n"
+                                + (f"⚡ Speed: <code>{speed}</code>\\n" if speed else "")
+                                + (f"⏳ ETA: <code>{eta}</code>\\n" if eta else "")
+                                + f"🎬 Current: {name1[:80]}\\n"
+                                + "📱 Uploads are going to your Set Channel."
+                            )
+                    res_file = await helper.download_video(
+                        url, cmd, name,
+                        progress_callback=update_download_progress if status_message else None
+                    )
                     filename = res_file
                     await prog.delete(True)
                     await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
