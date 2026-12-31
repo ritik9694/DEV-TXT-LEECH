@@ -718,15 +718,16 @@ async def txt_handler(bot: Client, m: Message):
             return
     await editable.delete()
 
+    status_message = None
     try:
         if raw_text == "1":
             batch_message = await bot.send_message(chat_id=channel_id, text=f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>")
             if "/d" not in raw_text7:
-                await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🔄 Your Task is under processing, please check your Set Channel📱. Once your task is complete, I will inform you 📩")
+                status_message = await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🟢 <b>STATUS: RUNNING</b>\n📦 Starting batch...\n📱 Uploads are going to your Set Channel.")
                 await bot.pin_chat_message(channel_id, batch_message.id)
         else:
              if "/d" not in raw_text7:
-                await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🔄 Your Task is under processing, please check your Set Channel📱. Once your task is complete, I will inform you 📩")
+                status_message = await bot.send_message(chat_id=m.chat.id, text=f"<blockquote><b><i>🎯Target Batch : {b_name}</i></b></blockquote>\n\n🟢 <b>STATUS: RUNNING</b>\n📦 Starting batch...\n📱 Uploads are going to your Set Channel.")
     except Exception as e:
         await m.reply_text(f"**Fail Reason »**\n<blockquote><i>{e}</i></blockquote>\n\n✦𝐁𝐨𝐭 𝐌𝐚𝐝𝐞 𝐁𝐲 ✦ {CREDIT}🌟`")
 
@@ -743,6 +744,18 @@ async def txt_handler(bot: Client, m: Message):
             link0 = url
 
             name1 = links[i][0].replace("(", "[").replace(")", "]").replace("_", "").replace("\t", "").replace(":", "").replace("/", "").replace("+", "").replace("#", "").replace("|", "").replace("@", "").replace("*", "").replace(".", "").replace("https", "").replace("http", "").strip()
+            if status_message:
+                try:
+                    await status_message.edit_text(
+                        f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>\n"
+                        f"🟢 <b>STATUS: RUNNING</b>\n"
+                        f"📊 Progress: <code>{count - arg + 1}/{len(links) - arg + 1}</code>\n"
+                        f"📥 Current: <code>{str(count).zfill(3)}</code> — {name1[:90]}\n"
+                        "📱 Uploads are going to your Set Channel."
+                    )
+                except Exception as status_error:
+                    print(f"Status update failed: {status_error}")
+
             if "," in raw_text3:
                  name = f'{PRENAME} {name1[:60]}'
             else:
@@ -1075,6 +1088,18 @@ async def txt_handler(bot: Client, m: Message):
 
     else:
         await bot.send_message(channel_id, f"<b>-┈━═.•°✅ Completed ✅°•.═━┈-</b>\n<blockquote><b>🎯Batch Name : {b_name}</b></blockquote>\n<blockquote>🔗 Total URLs: {len(links)} \n┃   ┠🔴 Total Failed URLs: {failed_count}\n┃   ┠🟢 Total Successful URLs: {success_count}\n┃   ┃   ┠🎥 Total Video URLs: {video_count}\n┃   ┃   ┠📄 Total PDF URLs: {pdf_count}\n┃   ┃   ┠📸 Total IMAGE URLs: {img_count}</blockquote>\n")
+        if status_message:
+            try:
+                await status_message.edit_text(
+                    f"<blockquote><b>🎯Target Batch : {b_name}</b></blockquote>\n"
+                    "✅ <b>STATUS: COMPLETED</b>\n"
+                    f"📊 Total URLs: <code>{len(links)}</code>\n"
+                    f"✅ Successful: <code>{success_count}</code>\n"
+                    f"❌ Failed: <code>{failed_count}</code>\n"
+                    "📱 Check your Set Channel for uploaded files."
+                )
+            except Exception as status_error:
+                print(f"Final status update failed: {status_error}")
         await bot.send_message(m.chat.id, f"<blockquote><b>✅ Your Task is completed, please check your Set Channel📱</b></blockquote>")
 
 
