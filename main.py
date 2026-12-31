@@ -1646,43 +1646,53 @@ def notify_owner():
         "chat_id": OWNER_ID,
         "text": "Bᴏᴛ Iꜱ Lɪᴠᴇ Nᴏᴡ 🤖"
     }
-    requests.post(url, data=data)
+    try:
+        response = requests.post(url, data=data, timeout=10)
+        print(f"Owner notification HTTP status: {response.status_code}", flush=True)
+    except Exception as e:
+        print(f"Owner notification skipped: {type(e).__name__}: {e}", flush=True)
 
 
 def reset_and_set_commands():
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/setMyCommands"
-    # Reset
-    requests.post(url, json={"commands": []})
-    # Set new
     commands = [
-    {"command": "start", "description": "✅ ᴄʜᴇᴄᴋ ɪꜰ ᴛʜᴇ ʙᴏᴛ ɪꜱ ᴀʟɪᴠᴇ"},
-    {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},
-    {"command": "resume", "description": "♻️ Resume a saved upload job"},
-    {"command": "stop", "description": "⏹ ᴛᴇʀᴍɪɴᴀᴛᴇ ᴛʜᴇ ᴏɴɢᴏɪɴɢ ᴘʀᴏᴄᴇꜱꜱ"},
-    {"command": "reset", "description": "♻️ ʀᴇꜱᴇᴛ ᴛʜᴇ ʙᴏᴛ"},
-    {"command": "cookies", "description": "🍪 ᴜᴘʟᴏᴀᴅ ʏᴏᴜᴛᴜʙᴇ ᴄᴏᴏᴋɪᴇꜱ"},
-    {"command": "t2h", "description": "📑 → 🌐 HTML converter"},
-    {"command": "t2t", "description": "📝 ᴛᴇxᴛ → .ᴛxᴛ ɢᴇɴᴇʀᴀᴛᴏʀ"},
-    {"command": "id", "description": "🆔 ɢᴇᴛ ʏᴏᴜʀ ᴜꜱᴇʀ ɪᴅ"},
-    {"command": "add", "description": "▶️ Add Auth "},
-    {"command": "info", "description": "ℹ️ ᴄʜᴇᴄᴋ ʏᴏᴜʀ ɪɴꜰᴏʀᴍᴀᴛɪᴏɴ"},
-    {"command": "remove", "description": "⏸️ Remove Auth "},
-    {"command": "users", "description": "👨‍👨‍👧‍👦 All Users"},
-]
-
-    requests.post(url, json={"commands": commands})
+        {"command": "start", "description": "✅ ᴄʜᴇᴄᴋ ɪꜰ ᴛʜᴇ ʙᴏᴛ ɪꜱ ᴀʟɪᴠᴇ"},
+        {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},
+        {"command": "resume", "description": "♻️ Resume a saved upload job"},
+        {"command": "stop", "description": "⏹ ᴛᴇʀᴍɪɴᴀᴛᴇ ᴛʜᴇ ᴏɴɢᴏɪɴɢ ᴘʀᴏᴄᴇꜱꜱ"},
+        {"command": "reset", "description": "♻️ ʀᴇꜱᴇᴛ ᴛʜᴇ ʙᴏᴛ"},
+        {"command": "cookies", "description": "🍪 ᴜᴘʟᴏᴀᴅ ʏᴏᴜᴛᴜʙᴇ ᴄᴏᴏᴋɪᴇꜱ"},
+        {"command": "t2h", "description": "📑 → 🌐 HTML converter"},
+        {"command": "t2t", "description": "📝 ᴛᴇxᴛ → .ᴛxᴛ ɢᴇɴᴇʀᴀᴛᴏʀ"},
+        {"command": "id", "description": "🆔 ɢᴇᴛ ʏᴏᴜʀ ᴜꜱᴇʀ ɪᴅ"},
+        {"command": "add", "description": "▶️ Add Auth "},
+        {"command": "info", "description": "ℹ️ ᴄʜᴇᴄᴋ ʏᴏᴜʀ ɪɴꜰᴏʀᴍᴀᴛɪᴏɴ"},
+        {"command": "remove", "description": "⏸️ Remove Auth "},
+        {"command": "users", "description": "👨‍👨‍👧‍👦 All Users"},
+    ]
+    try:
+        response = requests.post(url, json={"commands": commands}, timeout=10)
+        print(f"Telegram command registration HTTP status: {response.status_code}", flush=True)
+    except Exception as e:
+        print(f"Command registration skipped: {type(e).__name__}: {e}", flush=True)
     
 
 
 
 async def run_bot_lifecycle():
+    print("Starting Pyrogram Telegram client...", flush=True)
     await bot.start()
+    print(f"Telegram bot connected successfully as @{bot.me.username}", flush=True)
     asyncio.create_task(auto_resume_upload_jobs())
-    await idle()
-    await bot.stop()
+    try:
+        await idle()
+    finally:
+        print("Stopping Telegram bot client...", flush=True)
+        await bot.stop()
 
 
 if __name__ == "__main__":
+    print("UGDEV process entrypoint reached", flush=True)
     reset_and_set_commands()
     notify_owner()
     asyncio.run(run_bot_lifecycle())
