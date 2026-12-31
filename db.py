@@ -396,6 +396,15 @@ class Database:
             print(f"Get resumable job links error: {e}")
             return []
 
+    def get_upload_item_statuses(self, job_id: str):
+        try:
+            _, items = self._upload_jobs()
+            return {int(row["index"]): row.get("status", "pending")
+                    for row in items.find({"job_id": str(job_id)}, {"index": 1, "status": 1})}
+        except Exception as e:
+            print(f"Get resumable item states error: {e}")
+            return {}
+
     def mark_upload_item(self, job_id: str, index: int, status: str):
         try:
             jobs, items = self._upload_jobs()
