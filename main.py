@@ -353,7 +353,14 @@ async def start(bot: Client, m: Message):
 )
             
     except Exception as e:
-        print(f"Error in start command: {str(e)}")
+        print(f"Error in /start for chat={getattr(m.chat, 'id', None)} user={getattr(m.from_user, 'id', None)}: {type(e).__name__}: {e}", flush=True)
+        try:
+            await m.reply_text(
+                "Bot online hai, lekin welcome screen load nahi hui. "
+                "Admin ko error log check karne ke liye bolo."
+            )
+        except Exception as reply_error:
+            print(f"/start fallback reply failed: {type(reply_error).__name__}: {reply_error}", flush=True)
 
 
 def auth_check_filter(_, client, message):
