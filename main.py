@@ -695,27 +695,10 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         if "/d" in raw_text7:
             channel_id = m.chat.id
         else:
-            # Pyrogram's in-memory session may not know a private channel ID
-            # after a Render restart. Resolve it from the bot's dialogs first.
+            # Bot accounts cannot call messages.GetDialogs. Resolve the channel directly.
             try:
                 channel_id = int(raw_text7.strip())
-                target_chat = None
-                try:
-                    target_chat = await bot.get_chat(channel_id)
-                except Exception:
-                    target_chat = None
-
-                if target_chat is None:
-                    async for dialog in bot.get_dialogs():
-                        if dialog.chat.id == channel_id:
-                            target_chat = dialog.chat
-                            break
-
-                if target_chat is None:
-                    raise ValueError(
-                        "Private channel not found in bot dialogs. "
-                        "Confirm the bot is still a member/admin and re-enter its channel ID."
-                    )
+                target_chat = await bot.get_chat(channel_id)
                 channel_id = target_chat.id
                 print(f"Target channel resolved: {channel_id} ({target_chat.title})")
             except Exception as e:
@@ -813,16 +796,14 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         channel_id = int(resume_job.get("channel_id"))
         try:
             await bot.get_chat(channel_id)
-        except Exception:
-            found_chat = None
-            async for dialog in bot.get_dialogs():
-                if dialog.chat.id == channel_id:
-                    found_chat = dialog.chat
-                    break
-            if found_chat is None:
-                db.update_upload_job(job_id, {"status": "paused"})
-                await m.reply_text("❌ Saved target channel is not accessible. Add the bot as admin and send /resume again.")
-                return
+        except Exception as channel_error:
+            db.update_upload_job(job_id, {"status": "paused"})
+            await m.reply_text(
+                "❌ Saved target channel could not be resolved by the bot. "
+                "Confirm the bot is still an admin, then send /resume again.\n"
+                f"<code>{channel_error}</code>"
+            )
+            return
         editable = await m.reply_text(f"♻️ Resuming saved job <code>{job_id}</code> from Index ID <code>{raw_text}</code>...")
     if job_id in active_upload_jobs:
         await m.reply_text("⏳ This saved job is already running.")
@@ -861,19 +842,8 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             if (i + 1) in completed_indexes:
                 count = max(count, i + 2)
                 continue
-            if item_states.get(i + 1) == "processing":
-                marker = f"Ref:{job_id}-{i + 1}"
-                already_uploaded = False
-                async for previous_message in bot.get_chat_history(channel_id, limit=1000):
-                    previous_caption = previous_message.caption or previous_message.text or ""
-                    if marker in previous_caption:
-                        already_uploaded = True
-                        break
-                if already_uploaded:
-                    db.mark_upload_item(job_id, i + 1, "completed")
-                    completed_indexes.add(i + 1)
-                    count = max(count, i + 2)
-                    continue
+            # Bot accounts cannot read channel history (messages.GetHistory is user-only).
+            # Retry the interrupted item from its checkpoint instead.
             db.mark_upload_item(job_id, i + 1, "processing")
             item_states[i + 1] = "processing"
             failed_before_item = failed_count
