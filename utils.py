@@ -1,5 +1,6 @@
 import random
 import time
+import asyncio
 from pyrogram.errors import FloodWait
 from vars import CREDIT
 
@@ -119,7 +120,9 @@ async def progress_bar(current, total, reply, start):
     try:
         await reply.edit(msg)
     except FloodWait as e:
-        time.sleep(e.x)
+        await asyncio.sleep(e.x)
+    except Exception as progress_error:
+        print(f"Upload progress message update failed: {progress_error}")
 
 
 
