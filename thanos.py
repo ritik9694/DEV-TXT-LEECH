@@ -355,11 +355,11 @@ async def fast_download(url, name):
     return None
 
 async def download_video(url, cmd, name, progress_callback=None):
-    """Run yt-dlp asynchronously and forward real download progress when available."""
+    """Download with HLS-safe native fragments and recover from stalled transfers."""
     max_retries = 2
-    download_timeout = 20 * 60  # hard limit per attempt
+    download_timeout = 20 * 60
+    inactivity_timeout = 120
     base_name = os.path.splitext(name)[0]
-
     candidates = [
         name,
         f"{name}.webm",
@@ -368,17 +368,28 @@ async def download_video(url, cmd, name, progress_callback=None):
         f"{base_name}.mp4.webm",
     ]
 
-    download_cmd = (
-        f'{cmd} --socket-timeout 30 --retries 3 --fragment-retries 5 '
-        f'--file-access-retries 2 --extractor-retries 2 --newline --no-color '
-        f'--concurrent-fragments 8 --external-downloader aria2c '
-        f'--downloader-args "aria2c: -x 8 -s 8 -j 8 -k 1M '
-        f'--connect-timeout=15 --timeout=30 --max-tries=3"'
+    is_hls = ".m3u8" in str(url).lower() or ".m3u8" in str(cmd).lower()
+    common_args = (
+        f' --socket-timeout 20 --retries 3 --fragment-retries 10 '
+        f'--file-access-retries 2 --extractor-retries 2 --newline --no-color'
     )
+    if is_hls:
+        # aria2c can stall on signed HLS fragment playlists; use yt-dlp's native
+        # fragment downloader with bounded concurrency and fragment retries.
+        download_cmd = (
+            f'{cmd}{common_args} --concurrent-fragments 4 '
+            f'--retry-sleep fragment:2'
+        )
+    else:
+        download_cmd = (
+            f'{cmd}{common_args} --concurrent-fragments 8 '
+            f'--external-downloader aria2c --downloader-args "aria2c: -x 8 -s 8 -j 8 -k 1M '
+            f'--connect-timeout=15 --timeout=20 --max-tries=3"'
+        )
 
     for attempt in range(1, max_retries + 1):
         print(f"⬇️ Download attempt {attempt}/{max_retries}: {name}")
-        logging.info("Starting yt-dlp download for %s (attempt %s/%s)", name, attempt, max_retries)
+        logging.info("Starting yt-dlp download for %s (attempt %s/%s; HLS=%s)", name, attempt, max_retries, is_hls)
         print(download_cmd)
 
         proc = await asyncio.create_subprocess_shell(
@@ -387,6 +398,7 @@ async def download_video(url, cmd, name, progress_callback=None):
             stderr=asyncio.subprocess.STDOUT,
             start_new_session=True,
         )
+        last_output = [time.monotonic()]
 
         async def consume_progress():
             last_update = 0.0
@@ -394,6 +406,7 @@ async def download_video(url, cmd, name, progress_callback=None):
                 line = await proc.stdout.readline()
                 if not line:
                     break
+                last_output[0] = time.monotonic()
                 output = line.decode("utf-8", errors="replace").strip()
                 match = re.search(r"(\d+(?:\.\d+)?)%", output)
                 if not match:
@@ -414,26 +427,37 @@ async def download_video(url, cmd, name, progress_callback=None):
                         logging.warning("Progress callback failed for %s: %s", name, callback_error)
 
         reader_task = asyncio.create_task(consume_progress())
+        wait_task = asyncio.create_task(proc.wait())
+        timeout_reason = None
+        started_at = time.monotonic()
 
-        try:
-            return_code = await asyncio.wait_for(proc.wait(), timeout=download_timeout)
-        except asyncio.TimeoutError:
-            print(f"⏱️ Download timed out after {download_timeout}s: {name}")
-            logging.error("Download timeout for %s after %ss", name, download_timeout)
+        while not wait_task.done():
+            now = time.monotonic()
+            if now - started_at >= download_timeout:
+                timeout_reason = f"hard timeout after {download_timeout}s"
+                break
+            if now - last_output[0] >= inactivity_timeout:
+                timeout_reason = f"no downloader output for {inactivity_timeout}s"
+                break
+            await asyncio.sleep(5)
+
+        if timeout_reason:
+            print(f"⏱️ Download stalled/timed out ({timeout_reason}): {name}")
+            logging.warning("Download stopped for %s: %s", name, timeout_reason)
             try:
                 os.killpg(proc.pid, signal.SIGTERM)
             except ProcessLookupError:
                 pass
             try:
-                await asyncio.wait_for(proc.wait(), timeout=10)
+                await asyncio.wait_for(asyncio.shield(wait_task), timeout=10)
             except asyncio.TimeoutError:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
-                await proc.wait()
-            return_code = -1
+                await wait_task
 
+        return_code = await wait_task
         await reader_task
 
         if return_code == 0:
@@ -452,9 +476,6 @@ async def download_video(url, cmd, name, progress_callback=None):
             await asyncio.sleep(5)
 
     raise RuntimeError(f"Download failed after {max_retries} attempts or timed out: {name}")
-
-
-
 
 
 def cleanup_task_files(name):
