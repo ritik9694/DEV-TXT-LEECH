@@ -418,6 +418,7 @@ async def send_logs(client: Client, m: Message):  # Correct parameter name
 
 @bot.on_message(filters.command(["drm"]) & auth_filter)
 async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=None):  
+    global watermark
     # Get bot username
     bot_info = await bot.get_me()
     bot_username = bot_info.username
@@ -609,7 +610,6 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             raw_textx = '/d'
         
         # Define watermark variable based on input
-        global watermark
         if raw_textx == '/d':
             watermark = "/d"
         else:
@@ -727,7 +727,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         job_id = uuid.uuid4().hex[:10].upper()
         job_data = {
             "job_id": job_id,
-            "user_id": int(m.from_user.id),
+            "user_id": int(m.from_user.id if m.from_user else OWNER_ID),
             "bot_username": bot_username,
             "chat_id": int(m.chat.id),
             "command_message_id": int(m.id),
@@ -825,6 +825,8 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         await m.reply_text("⏳ This saved job is already running.")
         return
     active_upload_jobs.add(job_id)
+    if resume_job is None:
+        await m.reply_text(f"💾 Job saved in MongoDB.\n🆔 Job ID: <code>{job_id}</code>\nRestart hone par automatic resume hoga. Manual: /resume")
     await editable.delete()
 
     status_message = None
@@ -1245,7 +1247,10 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                 )
             except Exception as status_error:
                 print(f"Final status update failed: {status_error}")
-        if loop_error:\n            await bot.send_message(m.chat.id, f"<blockquote><b>⚠️ Job paused. Send /resume to continue.</b></blockquote>")\n        else:\n            await bot.send_message(m.chat.id, f"<blockquote><b>✅ Your Task is completed, please check your Set Channel📱</b></blockquote>")
+        if loop_error:
+            await bot.send_message(m.chat.id, f"<blockquote><b>⚠️ Job paused. Send /resume to continue.</b></blockquote>")
+        else:
+            await bot.send_message(m.chat.id, f"<blockquote><b>✅ Your Task is completed, please check your Set Channel📱</b></blockquote>")
 
 
 
@@ -1609,7 +1614,8 @@ def reset_and_set_commands():
     # Set new
     commands = [
     {"command": "start", "description": "✅ ᴄʜᴇᴄᴋ ɪꜰ ᴛʜᴇ ʙᴏᴛ ɪꜱ ᴀʟɪᴠᴇ"},
-    {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},\n    {"command": "resume", "description": "♻️ Resume a saved upload job"},
+    {"command": "drm", "description": "📄 ᴜᴘʟᴏᴀᴅ ᴀ .ᴛxᴛ ꜰɪʟᴇ"},
+    {"command": "resume", "description": "♻️ Resume a saved upload job"},
     {"command": "stop", "description": "⏹ ᴛᴇʀᴍɪɴᴀᴛᴇ ᴛʜᴇ ᴏɴɢᴏɪɴɢ ᴘʀᴏᴄᴇꜱꜱ"},
     {"command": "reset", "description": "♻️ ʀᴇꜱᴇᴛ ᴛʜᴇ ʙᴏᴛ"},
     {"command": "cookies", "description": "🍪 ᴜᴘʟᴏᴀᴅ ʏᴏᴜᴛᴜʙᴇ ᴄᴏᴏᴋɪᴇꜱ"},
