@@ -11,6 +11,7 @@ import logging
 import requests
 import tgcrypto
 import subprocess
+import signal
 import concurrent.futures
 from math import ceil
 from utils import progress_bar
@@ -354,42 +355,72 @@ async def fast_download(url, name):
     return None
 
 async def download_video(url, cmd, name):
-    retry_count = 0
+    """Run yt-dlp without blocking the bot event loop; enforce network and job timeouts."""
     max_retries = 2
+    download_timeout = 20 * 60  # hard limit per attempt
+    base_name = os.path.splitext(name)[0]
 
-    while retry_count < max_retries:
+    candidates = [
+        name,
+        f"{name}.webm",
+        f"{base_name}.mkv",
+        f"{base_name}.mp4",
+        f"{base_name}.mp4.webm",
+    ]
 
+    download_cmd = (
+        f'{cmd} --socket-timeout 30 --retries 3 --fragment-retries 5 '
+        f'--file-access-retries 2 --extractor-retries 2 --newline --no-color '
+        f'--concurrent-fragments 8 --external-downloader aria2c '
+        f'--downloader-args "aria2c: -x 8 -s 8 -j 8 -k 1M '
+        f'--connect-timeout=15 --timeout=30 --max-tries=3"'
+    )
 
-        download_cmd = f'{cmd} -R 25 --fragment-retries 25 --concurrent-fragments 8 --external-downloader aria2c --downloader-args "aria2c: -x 16 -j 32"'
+    for attempt in range(1, max_retries + 1):
+        print(f"⬇️ Download attempt {attempt}/{max_retries}: {name}")
+        logging.info("Starting yt-dlp download for %s (attempt %s/%s)", name, attempt, max_retries)
         print(download_cmd)
-        logging.info(download_cmd)
 
-        k = subprocess.run(download_cmd, shell=True)
+        proc = await asyncio.create_subprocess_shell(
+            download_cmd,
+            start_new_session=True,
+        )
 
-        if k.returncode == 0:
-            break  # success
+        try:
+            return_code = await asyncio.wait_for(proc.wait(), timeout=download_timeout)
+        except asyncio.TimeoutError:
+            print(f"⏱️ Download timed out after {download_timeout}s: {name}")
+            logging.error("Download timeout for %s after %ss", name, download_timeout)
+            try:
+                os.killpg(proc.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=10)
+            except asyncio.TimeoutError:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                await proc.wait()
+            return_code = -1
 
-        retry_count += 1
-        print(f"⚠️ Download failed (attempt {retry_count}/{max_retries}), retrying in 5s...")
-        await asyncio.sleep(5)
+        if return_code == 0:
+            for candidate in candidates:
+                if os.path.isfile(candidate) and os.path.getsize(candidate) > 0:
+                    print(f"✅ Download completed: {candidate} ({os.path.getsize(candidate)} bytes)")
+                    return candidate
+            print(f"⚠️ yt-dlp exited successfully but output file is missing: {name}")
+            logging.error("yt-dlp returned success but output file is missing for %s", name)
+        else:
+            print(f"⚠️ yt-dlp exited with code {return_code}: {name}")
+            logging.warning("yt-dlp attempt %s failed for %s (exit %s)", attempt, name, return_code)
 
-    try:
-        if os.path.isfile(name):
-            return name
-        elif os.path.isfile(f"{name}.webm"):
-            return f"{name}.webm"
-        name = name.split(".")[0]
-        if os.path.isfile(f"{name}.mkv"):
-            return f"{name}.mkv"
-        elif os.path.isfile(f"{name}.mp4"):
-            return f"{name}.mp4"
-        elif os.path.isfile(f"{name}.mp4.webm"):
-            return f"{name}.mp4.webm"
+        if attempt < max_retries:
+            print("Retrying download in 5 seconds...")
+            await asyncio.sleep(5)
 
-        return name + ".mp4"
-    except Exception as exc:
-        logging.error(f"Error checking file: {exc}")
-        return name 
+    raise RuntimeError(f"Download failed after {max_retries} attempts or timed out: {name}")
 
 
 
