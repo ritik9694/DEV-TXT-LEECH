@@ -28,6 +28,7 @@ class Database:
         self.db: Optional[MongoDatabase] = None
         self.users: Optional[Collection] = None
         self.settings: Optional[Collection] = None
+        self._upload_job_indexes_ready = False
         
         self._connect_with_retry(max_retries, retry_delay)
         
@@ -337,8 +338,10 @@ class Database:
     def _upload_jobs(self):
         jobs = self.db["upload_jobs"]
         items = self.db["upload_job_items"]
-        jobs.create_index([("user_id", 1), ("bot_username", 1), ("status", 1), ("updated_at", -1)], name="upload_job_lookup")
-        items.create_index([("job_id", 1), ("index", 1)], unique=True, name="upload_job_item")
+        if not self._upload_job_indexes_ready:
+            jobs.create_index([("user_id", 1), ("bot_username", 1), ("status", 1), ("updated_at", -1)], name="upload_job_lookup")
+            items.create_index([("job_id", 1), ("index", 1)], unique=True, name="upload_job_item")
+            self._upload_job_indexes_ready = True
         return jobs, items
 
     def create_upload_job(self, job: dict, links: list) -> bool:
@@ -411,8 +414,9 @@ class Database:
             now = datetime.utcnow()
             items.update_one({"job_id": str(job_id), "index": int(index)},
                              {"$set": {"status": status, "updated_at": now}})
+            next_index = int(index) if status == "processing" else int(index) + 1
             jobs.update_one({"job_id": str(job_id)},
-                            {"$set": {"current_index": int(index) + 1,
+                            {"$set": {"current_index": next_index,
                                       "updated_at": now}})
             return True
         except Exception as e:
