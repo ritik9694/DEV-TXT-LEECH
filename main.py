@@ -295,6 +295,11 @@ async def restart_handler(_, m):
 
 @bot.on_message(filters.command("start") & (filters.private | filters.channel))
 async def start(bot: Client, m: Message):
+    print(
+        f"INCOMING /start update chat={getattr(m.chat, 'id', None)} "
+        f"user={getattr(m.from_user, 'id', None)}",
+        flush=True
+    )
     try:
         if m.chat.type == "channel":
             if not db.is_channel_authorized(m.chat.id, bot.me.username):
@@ -1687,6 +1692,33 @@ def reset_and_set_commands():
 
 
 async def run_bot_lifecycle():
+    # Pyrogram uses long polling; an old Bot API webhook would block getUpdates.
+    webhook_url = f"https://api.telegram.org/bot{BOT_TOKEN}/getWebhookInfo"
+    try:
+        webhook_response = requests.get(webhook_url, timeout=10)
+        webhook_data = webhook_response.json()
+        active_webhook = webhook_data.get("result", {}).get("url", "")
+        print(
+            f"Telegram webhook check: http={webhook_response.status_code}, "
+            f"active={bool(active_webhook)}",
+            flush=True
+        )
+        if active_webhook:
+            delete_response = requests.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/deleteWebhook",
+                json={"drop_pending_updates": False},
+                timeout=10
+            )
+            print(
+                f"Telegram webhook cleared for polling: http={delete_response.status_code}",
+                flush=True
+            )
+    except Exception as webhook_error:
+        print(
+            f"Telegram webhook check failed: {type(webhook_error).__name__}: {webhook_error}",
+            flush=True
+        )
+
     print("Starting Pyrogram Telegram client...", flush=True)
     await bot.start()
     print(f"Telegram bot connected successfully as @{bot.me.username}", flush=True)
