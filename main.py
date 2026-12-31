@@ -784,7 +784,6 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         raw_text2 = str(resume_job.get("resolution", "480"))
         quality = f"{raw_text2}p"
         raw_textx = resume_job.get("watermark", "/d")
-        global watermark
         watermark = "/d" if raw_textx == "/d" else raw_textx
         raw_text3 = resume_job.get("credit_text", "/d")
         PRENAME = ""
@@ -825,6 +824,8 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         await m.reply_text("⏳ This saved job is already running.")
         return
     active_upload_jobs.add(job_id)
+    if resume_job is not None:
+        db.update_upload_job(job_id, {"status": "running"})
     if resume_job is None:
         await m.reply_text(f"💾 Job saved in MongoDB.\n🆔 Job ID: <code>{job_id}</code>\nRestart hone par automatic resume hoga. Manual: /resume")
     await editable.delete()
@@ -845,6 +846,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     item_states = db.get_upload_item_statuses(job_id)
     failed_count = sum(1 for state in item_states.values() if state == "failed")
     completed_indexes = {idx for idx, state in item_states.items() if state in ("completed", "failed")}
+    if resume_index is not None and item_states.get(int(resume_index)) == "failed":
+        completed_indexes.discard(int(resume_index))
+        failed_count = max(0, failed_count - 1)
     count = int(raw_text)
     arg = int(raw_text)
     loop_error = False
@@ -1207,13 +1211,18 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 
     if not loop_error:
         db.complete_upload_job(job_id, "completed")
+    if isinstance(thumb, str) and thumb not in ("/d", "no") and os.path.exists(thumb):
+        try:
+            os.remove(thumb)
+        except Exception:
+            pass
     success_count = len(links) - failed_count
     video_count = v2_count + mpd_count + m3u8_count + yt_count + drm_count + zip_count + other_count
     if raw_text7 == "/d":
         await bot.send_message(
     channel_id,
     (
-        "<b>📬 ᴘʀᴏᴄᴇꜱꜱ ᴄᴏᴍᴘʟᴇᴛᴇᴅ</b>\n\n"
+        ("<b>⚠️ ᴘʀᴏᴄᴇꜱꜱ ᴘᴀᴜꜱᴇᴅ</b>\n\n" if loop_error else "<b>📬 ᴘʀᴏᴄᴇꜱꜱ ᴄᴏᴍᴘʟᴇᴛᴇᴅ</b>\n\n")
         "<blockquote><b>📚 ʙᴀᴛᴄʜ ɴᴀᴍᴇ :</b> "
         f"{b_name}</blockquote>\n"
         
