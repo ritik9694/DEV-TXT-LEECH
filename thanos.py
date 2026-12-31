@@ -359,7 +359,7 @@ async def download_video(url, cmd, name):
     while retry_count < max_retries:
 
 
-        download_cmd = f'{cmd} -R 25 --fragment-retries 25 --external-downloader aria2c --downloader-args "aria2c: -x 16 -j 32"'
+        download_cmd = f'{cmd} -R 25 --fragment-retries 25 --concurrent-fragments 8 --external-downloader aria2c --downloader-args "aria2c: -x 16 -j 32"'
         print(download_cmd)
         logging.info(download_cmd)
 
