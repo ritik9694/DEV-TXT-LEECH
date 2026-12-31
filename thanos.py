@@ -358,8 +358,8 @@ async def download_video(url, cmd, name, progress_callback=None):
     """Download with HLS-safe native fragments and recover from stalled transfers."""
     max_retries = 2
     download_timeout = 20 * 60
-    inactivity_timeout = 240
-    progress_stall_timeout = 240
+    inactivity_timeout = 180
+    progress_stall_timeout = 180
     base_name = os.path.splitext(name)[0]
     candidates = [
         name,
@@ -378,7 +378,7 @@ async def download_video(url, cmd, name, progress_callback=None):
         # aria2c can stall on signed HLS fragment playlists; use yt-dlp's native
         # fragment downloader with moderate concurrency and fragment retries.
         download_cmd = (
-            f'{cmd}{common_args} --concurrent-fragments 6 '
+            f'{cmd}{common_args} --concurrent-fragments 8 '
             f'--retry-sleep fragment:2'
         )
     else:
