@@ -1292,7 +1292,7 @@ async def resume_upload_handler(client: Client, m: Message):
 
 async def auto_resume_upload_jobs():
     await asyncio.sleep(3)
-    for job in db.get_running_upload_jobs():
+    for job in db.get_running_upload_jobs((await bot.get_me()).username):
         try:
             original = await bot.get_messages(int(job["chat_id"]), int(job["command_message_id"]))
             if not original or not original.from_user or int(original.from_user.id) != int(job["user_id"]):
