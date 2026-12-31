@@ -1250,7 +1250,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         await bot.send_message(
     channel_id,
     (
-        ("<b>⚠️ ᴘʀᴏᴄᴇꜱꜱ ᴘᴀᴜꜱᴇᴅ</b>\n\n" if loop_error else "<b>📬 ᴘʀᴏᴄᴇꜱꜱ ᴄᴏᴍᴘʟᴇᴛᴇᴅ</b>\n\n")
+        ("<b>⚠️ ᴘʀᴏᴄᴇꜱꜱ ᴘᴀᴜꜱᴇᴅ</b>\n\n" if loop_error else "<b>📬 ᴘʀᴏᴄᴇꜱꜱ ᴄᴏᴍᴘʟᴇᴛᴇᴅ</b>\n\n") +
         "<blockquote><b>📚 ʙᴀᴛᴄʜ ɴᴀᴍᴇ :</b> "
         f"{b_name}</blockquote>\n"
         
