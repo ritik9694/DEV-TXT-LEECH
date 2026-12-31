@@ -1237,8 +1237,9 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     finally:
         active_upload_jobs.discard(job_id)
 
-    if not loop_error:
-        db.complete_upload_job(job_id, "completed")
+    if not loop_error and not db.complete_upload_job(job_id, "completed"):
+        loop_error = True
+        db.update_upload_job(job_id, {"status": "paused"})
     if isinstance(thumb, str) and thumb not in ("/d", "no") and os.path.exists(thumb):
         try:
             os.remove(thumb)
@@ -1271,7 +1272,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 )
 
     else:
-        await bot.send_message(channel_id, f"<b>-┈━═.•°✅ Completed ✅°•.═━┈-</b>\n<blockquote><b>🎯Batch Name : {b_name}</b></blockquote>\n<blockquote>🔗 Total URLs: {len(links)} \n┃   ┠🔴 Total Failed URLs: {failed_count}\n┃   ┠🟢 Total Successful URLs: {success_count}\n┃   ┃   ┠🎥 Total Video URLs: {video_count}\n┃   ┃   ┠📄 Total PDF URLs: {pdf_count}\n┃   ┃   ┠📸 Total IMAGE URLs: {img_count}</blockquote>\n")
+        await bot.send_message(channel_id, f"<b>{'⚠️ Job Paused' if loop_error else '-┈━═.•°✅ Completed ✅°•.═━┈-'}</b>\n<blockquote><b>🎯Batch Name : {b_name}</b></blockquote>\n<blockquote>🔗 Total URLs: {len(links)} \n┃   ┠🔴 Total Failed URLs: {failed_count}\n┃   ┠🟢 Total Successful URLs: {success_count}\n┃   ┃   ┠🎥 Total Video URLs: {video_count}\n┃   ┃   ┠📄 Total PDF URLs: {pdf_count}\n┃   ┃   ┠📸 Total IMAGE URLs: {img_count}</blockquote>\n")
         if status_message:
             try:
                 await status_message.edit_text(
