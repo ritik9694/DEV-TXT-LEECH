@@ -467,9 +467,22 @@ async def download_video(url, cmd, name, progress_callback=None):
                 await wait_task
 
         return_code = await wait_task
-        await reader_task
+        # A child process can occasionally keep the merged stdout pipe open after
+        # yt-dlp exits. Never let the progress-reader task block the whole batch.
+        try:
+            await asyncio.wait_for(reader_task, timeout=15)
+        except asyncio.TimeoutError:
+            logging.error("Progress reader did not close for %s; terminating downloader process group", name)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            reader_task.cancel()
+            await asyncio.gather(reader_task, return_exceptions=True)
+            if not timeout_reason:
+                timeout_reason = "progress reader failed to close within 15 seconds"
 
-        if return_code == 0:
+        if not timeout_reason and return_code == 0:
             for candidate in candidates:
                 if os.path.isfile(candidate) and os.path.getsize(candidate) > 0:
                     print(f"✅ Download completed: {candidate} ({os.path.getsize(candidate)} bytes)")
