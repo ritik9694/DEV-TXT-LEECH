@@ -378,7 +378,13 @@ async def download_video(url, cmd, name, progress_callback=None):
         # aria2c can stall on signed HLS fragment playlists; use yt-dlp's native
         # fragment downloader with moderate concurrency and fragment retries.
         download_cmd = (
-            f'{cmd}{common_args} --concurrent-fragments 4 '
+            try:
+            hls_concurrency = int(os.getenv("HLS_CONCURRENT_FRAGMENTS", "8"))
+        except (TypeError, ValueError):
+            hls_concurrency = 8
+        hls_concurrency = max(1, min(hls_concurrency, 16))
+        download_cmd = (
+            f'{cmd}{common_args} --concurrent-fragments {hls_concurrency} '
             f'--retry-sleep fragment:1'
         )
     else:
