@@ -1259,7 +1259,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     await prog.delete(True)
                     uploaded_message = await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
                     count += 1
-                    time.sleep(1)
+                    await asyncio.sleep(1)
                 
             except Exception as e:
                 await bot.send_message(channel_id, f"❌ {str(count).zfill(3)} — {'PDF' if '.pdf' in link0.lower() else 'Download'} failed")
