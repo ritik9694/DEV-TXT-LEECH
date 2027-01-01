@@ -900,7 +900,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 
     item_states = db.get_upload_item_statuses(job_id)
     failed_count = sum(1 for state in item_states.values() if state == "failed")
-    completed_indexes = {idx for idx, state in item_states.items() if state in ("completed", "failed")}
+    completed_indexes = {idx for idx, state in item_states.items() if state == "completed"}
     if resume_index is not None and item_states.get(int(resume_index)) == "failed":
         completed_indexes.discard(int(resume_index))
         failed_count = max(0, failed_count - 1)
@@ -1278,6 +1278,17 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                 else:
                     db.update_upload_job(job_id, {"status": "paused", "current_index": i + 1})
                     raise RuntimeError("MongoDB checkpoint failed; job paused to prevent skipping an item.")
+
+            # Stop at the first failed item so /resume retries this exact index.
+            # Previously failed items were treated as completed and silently skipped.
+            if item_state == "failed":
+                loop_error = True
+                db.update_upload_job(job_id, {"status": "paused", "current_index": i + 1})
+                await m.reply_text(
+                    f"⚠️ Index ID <code>{i + 1:03d}</code> failed. "
+                    f"Job paused here; send <code>/resume</code> to retry it."
+                )
+                break
 
     except Exception as e:
         loop_error = True
