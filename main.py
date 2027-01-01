@@ -1063,18 +1063,18 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 
             try:
                 cc = (
-    f"<b>🎬 VIDEO LESSON</b>\n"
-    f"<b>🏷️ Index ID:</b> <code>{str(count).zfill(3)}</code>\n\n"
-    f"<b>🎞️ Title:</b> {name1}\n\n"
-    f"<blockquote>📚 <b>Batch:</b> {b_name}</blockquote>"
-    f"\n📡 <b>Channel:</b> {CR}"
+    f"<b>🎬 VIDEO</b>  <code>#{str(count).zfill(3)}</code>\n"
+    f"<blockquote><b>{name1}</b></blockquote>"
+    f"\n<i>{b_name}</i>"
+    f"\n\n<code>Ref:{job_id}-{i + 1}</code>"
+    f"\n<i>📡 {CR}</i>"
 )
                 cc1 = (
-    f"<b>📄 STUDY MATERIAL</b>\n"
-    f"<b>🏷️ Index ID:</b> <code>{str(count).zfill(3)}</code>\n\n"
-    f"<b>📑 Title:</b> {name1}\n\n"
-    f"<blockquote>📚 <b>Batch:</b> {b_name}</blockquote>"
-    f"\n📡 <b>Channel:</b> {CR}"
+    f"<b>📘 PDF / STUDY MATERIAL</b>  <code>#{str(count).zfill(3)}</code>\n"
+    f"<blockquote><b>{name1}</b></blockquote>"
+    f"\n<i>{b_name}</i>"
+    f"\n\n<code>Ref:{job_id}-{i + 1}</code>"
+    f"\n<i>📡 {CR}</i>"
 )
                 cczip = f'[📁]Zip Id : {str(count).zfill(3)}\n**Zip Title :** `{name1} .zip`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**📡 Channel:** {CR}\n' 
                 ccimg = (
@@ -1242,7 +1242,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 
              
                 else:
-                    Show = f"<i><b>📥 Fast Video Downloading</b></i>\n<blockquote><b>{str(count).zfill(3)}) {name1}</b></blockquote>"
+                    Show = f"<i><b>🎬 Preparing Your Video</b></i>\n<blockquote><b>{str(count).zfill(3)}) {name1}</b></blockquote>"
                     prog = await bot.send_message(channel_id, Show, disable_web_page_preview=True)
                     async def update_download_progress(percent, speed, eta):
                         if status_message:
