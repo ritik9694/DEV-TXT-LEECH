@@ -423,6 +423,34 @@ class Database:
             print(f"Get resumable item states error: {e}")
             return {}
 
+    def record_upload_message(self, job_id: str, index: int, message_id: int,
+                              title: str, kind: str, chat_id: int) -> bool:
+        """Persist the Telegram post needed to build a clickable batch index."""
+        try:
+            _, items = self._upload_jobs()
+            items.update_one(
+                {"job_id": str(job_id), "index": int(index)},
+                {"$set": {"message_id": int(message_id), "title": str(title)[:240],
+                          "kind": str(kind), "chat_id": int(chat_id),
+                          "index_saved_at": datetime.utcnow()}}
+            )
+            return True
+        except Exception as e:
+            print(f"Record uploaded message error: {e}")
+            return False
+
+    def get_upload_index_items(self, job_id: str):
+        try:
+            _, items = self._upload_jobs()
+            return list(items.find(
+                {"job_id": str(job_id), "message_id": {"$exists": True}},
+                {"_id": 0, "index": 1, "message_id": 1, "title": 1,
+                 "kind": 1, "chat_id": 1}
+            ).sort("index", 1))
+        except Exception as e:
+            print(f"Get upload index items error: {e}")
+            return []
+
     def mark_upload_item(self, job_id: str, index: int, status: str):
         try:
             jobs, items = self._upload_jobs()
