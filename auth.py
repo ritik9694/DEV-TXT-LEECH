@@ -129,28 +129,34 @@ async def list_users_cmd(client: Client, message: Message):
             return
 
         users = db.list_users(client.me.username)
-        
         if not users:
-            await message.reply_text("📝 No users found.")
+            await message.reply_text("📭 <b>No subscribed users found.</b>")
             return
 
-        # Format user list
-        user_list = "**📝 Users List**\n\n"
+        header = f"👥 <b>SUBSCRIBER DIRECTORY</b>\n<blockquote>👤 Total users: {len(users)}</blockquote>\n"
+        chunks, current = [], header
         for user in users:
-            expiry = user['expiry_date']
+            expiry = user.get("expiry_date")
             if isinstance(expiry, str):
                 expiry = datetime.strptime(expiry, "%Y-%m-%d %H:%M:%S")
-            days_left = (expiry - datetime.now()).days
-            
-            user_list += (
-                f"• Name: {user['name']}\n"
-                f"• ID: {user['user_id']}\n"
-                f"• Days Left: {days_left}\n"
-                f"• Expires: {expiry.strftime('%d-%m-%Y')}\n"
-                f"───────────────\n"
+            days_left = (expiry - datetime.now()).days if expiry else 0
+            status = "🟢 ACTIVE" if days_left >= 0 else "🔴 EXPIRED"
+            entry = (
+                f"\n<b>{user.get('name', 'Unknown')}</b>\n"
+                f"🆔 <code>{user.get('user_id', '—')}</code>\n"
+                f"📅 {expiry.strftime('%d %b %Y') if expiry else 'Not set'}"
+                f" · {max(days_left, 0)} days left\n{status}\n━━━━━━━━━━━━━━\n"
             )
-
-        await message.reply_text(user_list)
+            if len(current) + len(entry) > 3400:
+                chunks.append(current)
+                current = "👥 <b>SUBSCRIBER DIRECTORY · CONTINUED</b>\n"
+            current += entry
+        if current.strip():
+            chunks.append(current)
+        for page, chunk in enumerate(chunks, 1):
+            if len(chunks) > 1:
+                chunk = f"<b>Page {page}/{len(chunks)}</b>\n" + chunk
+            await message.reply_text(chunk)
 
     except Exception as e:
         await message.reply_text(f"❌ Error: {str(e)}")
@@ -159,10 +165,22 @@ async def list_users_cmd(client: Client, message: Message):
 async def my_plan_cmd(client: Client, message: Message):
     """Show user's current plan details"""
     try:
+        if db.is_admin(message.from_user.id):
+            await message.reply_text(
+                "👑 <b>ADMIN ACCESS</b>\n\n"
+                "🟢 <b>Status:</b> Unlimited\n"
+                "♾️ <b>Plan:</b> Owner / Administrator\n"
+                "🔓 <b>Access:</b> Full bot access"
+            )
+            return
+
         user = db.get_user(message.from_user.id, client.me.username)
-        
         if not user:
-            await message.reply_text("❌ No active plan.")
+            await message.reply_text(
+                "📭 <b>NO ACTIVE SUBSCRIPTION</b>\n\n"
+                "Your account does not have an active plan.\n"
+                "Contact the administrator to activate access."
+            )
             return
 
         expiry = user['expiry_date']
