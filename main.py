@@ -487,7 +487,7 @@ async def send_logs(client: Client, m: Message):  # Correct parameter name
 
 
 @bot.on_message(filters.command(["drm"]) & auth_filter)
-async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=None):  
+async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=None, resume_indexes=None):  
     global watermark
     # Get bot username
     bot_info = await bot.get_me()
@@ -830,7 +830,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             elif "youtu" in lower_url: yt_count += 1
             elif "zip" in lower_url: zip_count += 1
             else: other_count += 1
-        saved_index = int(resume_index or resume_job.get("current_index") or resume_job.get("start_index") or 1)
+        saved_index = min(resume_indexes) if resume_indexes else int(resume_index or resume_job.get("current_index") or resume_job.get("start_index") or 1)
         if resume_index is None and saved_index > len(links):
             saved_index = len(links)
         raw_text = str(saved_index)
@@ -901,12 +901,12 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     item_states = db.get_upload_item_statuses(job_id)
     failed_count = sum(1 for state in item_states.values() if state == "failed")
     completed_indexes = {idx for idx, state in item_states.items() if state == "completed"}
-    if resume_index is not None:
-        # An explicit /resume INDEX_ID is a force-retry request, even if the
-        # database says that item completed (for example, its Telegram post
-        # was manually deleted). Keep every other completed item skipped.
-        completed_indexes.discard(int(resume_index))
-        if item_states.get(int(resume_index)) == "failed":
+    retry_indexes = set(int(x) for x in (resume_indexes or ([resume_index] if resume_index is not None else [])))
+    # Explicit /resume INDEX_ID (or INDEX_ID,INDEX_ID) force-retries those
+    # items even if Telegram posts were manually deleted after completion.
+    for retry_index in retry_indexes:
+        completed_indexes.discard(retry_index)
+        if item_states.get(retry_index) == "failed":
             failed_count = max(0, failed_count - 1)
     count = int(raw_text)
     arg = int(raw_text)
@@ -1377,16 +1377,21 @@ async def resume_upload_handler(client: Client, m: Message):
     args = (m.text or "").split()
     job = None
     resume_index = None
+    resume_indexes = None
     if len(args) == 1:
         job = db.get_latest_upload_job(m.from_user.id, client.me.username)
-    elif len(args) == 2 and args[1].isdigit():
+    elif len(args) == 2 and re.fullmatch(r"\d+(?:,\d+)*", args[1]):
         job = db.get_latest_upload_job(m.from_user.id, client.me.username)
-        resume_index = int(args[1])
+        resume_indexes = [int(x) for x in args[1].split(",")]
+        if len(set(resume_indexes)) != len(resume_indexes):
+            await m.reply_text("❌ Duplicate Index IDs are not allowed.")
+            return
+        resume_index = min(resume_indexes)
     else:
         job = db.get_upload_job(args[1], m.from_user.id, client.me.username)
         if len(args) >= 3:
             if not args[2].isdigit():
-                await m.reply_text("Usage: /resume [INDEX_ID] or /resume JOB_ID INDEX_ID")
+                await m.reply_text("Usage: /resume [INDEX_ID or INDEX_ID,INDEX_ID] or /resume JOB_ID INDEX_ID")
                 return
             resume_index = int(args[2])
     if not job:
@@ -1401,7 +1406,7 @@ async def resume_upload_handler(client: Client, m: Message):
 
     async def _run_saved_resume():
         try:
-            await txt_handler(client, m, resume_job=job, resume_index=resume_index)
+            await txt_handler(client, m, resume_job=job, resume_index=resume_index, resume_indexes=resume_indexes)
         except Exception as e:
             print(f"[RESUME] Job {job_id} failed: {type(e).__name__}: {e}")
             try:
