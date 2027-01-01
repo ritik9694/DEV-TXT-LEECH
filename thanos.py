@@ -423,10 +423,15 @@ async def download_video(url, cmd, name, progress_callback=None):
                 now = time.monotonic()
                 if progress_callback and (now - last_update >= 4 or percent >= 100):
                     try:
-                        await progress_callback(
-                            percent,
-                            speed_match.group(1) if speed_match else "",
-                            eta_match.group(1) if eta_match else "",
+                        # Telegram status edits must never block the yt-dlp
+                        # stdout reader; otherwise progress stops being drained.
+                        await asyncio.wait_for(
+                            progress_callback(
+                                percent,
+                                speed_match.group(1) if speed_match else "",
+                                eta_match.group(1) if eta_match else "",
+                            ),
+                            timeout=15,
                         )
                         last_update = now
                     except Exception as callback_error:
