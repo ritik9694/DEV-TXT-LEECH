@@ -1,5 +1,6 @@
 # 🔧 Standard Library
 import os
+import html
 import re
 import sys
 import time
@@ -187,11 +188,11 @@ photozip = 'https://envs.sh/fH.jpg/IMG20250803719.jpg'
 
 
 # Inline keyboard for start command
-BUTTONSCONTACT = InlineKeyboardMarkup([[InlineKeyboardButton(text="📞 Contact", url="https://t.me/MrFrontMan001")]])
+BUTTONSCONTACT = InlineKeyboardMarkup([[InlineKeyboardButton(text="📞 Contact", url="https://t.me/chitchat06bot")]])
 keyboard = InlineKeyboardMarkup(
     [
         [
-            InlineKeyboardButton(text="🛠️ Help", url="https://t.me/MrFrontMan001")        ],
+            InlineKeyboardButton(text="🛠️ Help", url="https://t.me/chitchat06bot")        ],
     ]
 )
 
@@ -318,11 +319,11 @@ async def start(bot: Client, m: Message):
                     caption="**Mʏ Nᴀᴍᴇ [DRM Wɪᴢᴀʀᴅ 🦋](https://t.me/DRM_Wizardbot)\n\nYᴏᴜ ᴅᴏɴ'ᴛ ʜᴀᴠᴇ ᴀᴄᴄᴇꜱꜱ ᴛᴏ ᴜꜱᴇ ᴛʜɪꜱ ʙᴏᴛ\nCᴏɴᴛᴀᴄᴛ [⌯ FʀᴏɴᴛMᴀɴ | ×͜× |](https://t.me/Mrfrontman001) ғᴏʀ ᴀᴄᴄᴇꜱꜱ**",
                     reply_markup=InlineKeyboardMarkup([
     [
-        InlineKeyboardButton("⌯ FʀᴏɴᴛMᴀɴ | ×͜× |", url="https://t.me/MrFrontMan001")
+        InlineKeyboardButton("⌯ FʀᴏɴᴛMᴀɴ | ×͜× |", url="https://t.me/chitchat06bot")
     ],
     [
-        InlineKeyboardButton("ғᴇᴀᴛᴜʀᴇꜱ 🪔", callback_data="help"),
-        InlineKeyboardButton("ᴅᴇᴛᴀɪʟꜱ 🦋", callback_data="help")
+        InlineKeyboardButton("ғᴇᴀᴛᴜʀᴇꜱ 🪔", callback_data="features"),
+        InlineKeyboardButton("ᴅᴇᴛᴀɪʟꜱ 🦋", callback_data="details")
     ]
 ])
                 )
@@ -344,16 +345,85 @@ async def start(bot: Client, m: Message):
                 caption=f"**Mʏ ᴄᴏᴍᴍᴀɴᴅꜱ ғᴏʀ ʏᴏᴜ [{m.from_user.first_name} ](tg://settings)**\n\n{commands_list}",
                 reply_markup=InlineKeyboardMarkup([
     [
-        InlineKeyboardButton("⌯ FʀᴏɴᴛMᴀɴ | ×͜× |", url="https://t.me/MrFrontMan001")
+        InlineKeyboardButton("⌯ FʀᴏɴᴛMᴀɴ | ×͜× |", url="https://t.me/chitchat06bot")
     ],
     [
-        InlineKeyboardButton("ғᴇᴀᴛᴜʀᴇꜱ 🪔", callback_data="help"),
-        InlineKeyboardButton("ᴅᴇᴛᴀɪʟꜱ 🦋", callback_data="help")
+        InlineKeyboardButton("ғᴇᴀᴛᴜʀᴇꜱ 🪔", callback_data="features"),
+        InlineKeyboardButton("ᴅᴇᴛᴀɪʟꜱ 🦋", callback_data="details")
     ]])
 )
             
     except Exception as e:
         print(f"Error in start command: {str(e)}")
+
+
+@bot.on_callback_query(filters.regex("^(features|details)$"))
+async def menu_info_callback(client: Client, query: CallbackQuery):
+    if query.data == "features":
+        text = (
+            "🧰 <b>BOT FEATURES</b>\n\n"
+            "🎞️ Video downloading and upload\n"
+            "📄 PDF, image and document support\n"
+            "🔐 DRM / protected course processing\n"
+            "♻️ Saved jobs with resume checkpoints\n"
+            "📚 Automatic clickable batch index"
+        )
+    else:
+        text = (
+            "🦋 <b>DRM WIZARD · DETAILS</b>\n\n"
+            "Send /drm and upload a TXT file containing Name: URL entries.\n"
+            "Choose quality, batch name and destination channel.\n"
+            "Use /plan to view access and /resume if a saved job pauses."
+        )
+    await query.answer(text, show_alert=True)
+
+
+async def publish_batch_index(client: Client, channel_id: int, batch_name: str, job_id: str):
+    """Publish a compact clickable index for successfully uploaded items."""
+    entries = db.get_upload_index_items(job_id)
+    if not entries:
+        return 0
+    chat = await client.get_chat(channel_id)
+    if getattr(chat, "username", None):
+        base = f"https://t.me/{chat.username}"
+    else:
+        internal_id = str(channel_id)
+        internal_id = internal_id[4:] if internal_id.startswith("-100") else internal_id.lstrip("-")
+        base = f"https://t.me/c/{internal_id}"
+
+    groups = {"🎬 VIDEOS": [], "📄 PDF & DOCUMENTS": [], "🖼️ IMAGES": []}
+    for item in entries:
+        kind = (item.get("kind") or "video").lower()
+        section = "📄 PDF & DOCUMENTS" if kind in ("pdf", "document") else ("🖼️ IMAGES" if kind == "image" else "🎬 VIDEOS")
+        title = html.escape(item.get("title") or "Untitled")
+        index_id = int(item.get("index", 0))
+        groups[section].append(
+            f'🔹 <code>{index_id:03d}</code>  <a href="{base}/{int(item["message_id"])}">{title}</a>'
+        )
+
+    blocks = [f"<b>{heading}</b>\n" + "\n".join(rows)
+              for heading, rows in groups.items() if rows]
+    intro = (
+        "📚 <b>BATCH CONTENT INDEX</b>\n"
+        f"<blockquote>🎓 {html.escape(batch_name)}\n"
+        f"📦 {len(entries)} uploaded items · 🔗 Tap a title to open</blockquote>\n\n"
+    )
+    messages, current = [], intro
+    for block in blocks:
+        candidate = ("\n\n" if current != intro else "") + block
+        if len(current) + len(candidate) > 3500:
+            messages.append(current)
+            current = f"📚 <b>{html.escape(batch_name)} · INDEX (CONTINUED)</b>\n\n" + block
+        else:
+            current += candidate
+    if current.strip():
+        messages.append(current)
+
+    for page, body in enumerate(messages, 1):
+        if len(messages) > 1:
+            body = f"<b>INDEX PAGE {page}/{len(messages)}</b>\n" + body
+        await client.send_message(channel_id, body, disable_web_page_preview=True)
+    return len(messages)
 
 
 def auth_check_filter(_, client, message):
@@ -376,7 +446,7 @@ async def unauthorized_handler(client, message: Message):
         "<blockquote>You need to have an active subscription to use this bot.\n"
         "Please contact admin to get premium access.</blockquote>",
         reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("💫 Get Premium Access", url="https://t.me/MrFrontMan001")
+            InlineKeyboardButton("💫 Get Premium Access", url="https://t.me/chitchat06bot")
         ]])
     )
 
@@ -839,6 +909,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     loop_error = False
     try:
         for i in range(arg-1, len(links)):
+            uploaded_message = None
             if (i + 1) in completed_indexes:
                 count = max(count, i + 2)
                 continue
@@ -1024,6 +1095,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     try:
                         ka = await helper.download(url, name)
                         copy = await bot.send_document(chat_id=channel_id,document=ka, caption=cc1)
+                        uploaded_message = copy
                         count+=1
                         os.remove(ka)
                     except FloodWait as e:
@@ -1051,6 +1123,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                                         file.write(response.content)
                                     await asyncio.sleep(retry_delay)  # Optional, to prevent spamming
                                     copy = await bot.send_document(chat_id=channel_id, document=f'{name}.pdf', caption=cc1)
+                                    uploaded_message = copy
                                     count += 1
                                     os.remove(f'{name}.pdf')
                                     success = True
@@ -1075,6 +1148,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                             download_cmd = f"{cmd} -R 25 --fragment-retries 25"
                             os.system(download_cmd)
                             copy = await bot.send_document(chat_id=channel_id, document=f'{name}.pdf', caption=cc1)
+                            uploaded_message = copy
                             count += 1
                             os.remove(f'{name}.pdf')
                         except FloodWait as e:
@@ -1087,7 +1161,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     try:
                         await helper.pdf_download(f"{api_url}utkash-ws?url={url}&authorization={api_token}",f"{name}.html")
                         time.sleep(1)
-                        await bot.send_document(chat_id=channel_id, document=f"{name}.html", caption=cchtml)
+                        uploaded_message = await bot.send_document(chat_id=channel_id, document=f"{name}.html", caption=cchtml)
                         os.remove(f'{name}.html')
                         count += 1
                     except FloodWait as e:
@@ -1103,6 +1177,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                         download_cmd = f"{cmd} -R 25 --fragment-retries 25"
                         os.system(download_cmd)
                         copy = await bot.send_photo(chat_id=channel_id, photo=f'{name}.{ext}', caption=ccimg)
+                        uploaded_message = copy
                         count += 1
                         os.remove(f'{name}.{ext}')
                     except FloodWait as e:
@@ -1117,7 +1192,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                         cmd = f'yt-dlp -x --audio-format {ext} -o "{name}.{ext}" "{url}"'
                         download_cmd = f"{cmd} -R 25 --fragment-retries 25"
                         os.system(download_cmd)
-                        await bot.send_document(chat_id=channel_id, document=f'{name}.{ext}', caption=cc1)
+                        uploaded_message = await bot.send_document(chat_id=channel_id, document=f'{name}.{ext}', caption=cc1)
                         os.remove(f'{name}.{ext}')
                     except FloodWait as e:
                         await m.reply_text(str(e))
@@ -1134,7 +1209,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                         filename = res_file  
                         await prog.delete(True) 
                         if os.path.exists(filename):
-                            await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
+                            uploaded_message = await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
                             count += 1
                         else:
                             await bot.send_message(channel_id, f"❌ {str(count).zfill(3)} — {'PDF' if '.pdf' in link0.lower() else 'Download'} failed")
@@ -1156,7 +1231,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     res_file = await helper.decrypt_and_merge_video(mpd, keys_string, path, name, raw_text2)
                     filename = res_file
                     await prog.delete(True)
-                    await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
+                    uploaded_message = await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
                     count += 1
                     await asyncio.sleep(1)
                     continue
@@ -1196,6 +1271,14 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                 failed_count += 1
                 continue
             finally:
+                if uploaded_message is not None:
+                    lower_source = link0.lower()
+                    item_kind = "pdf" if ".pdf" in lower_source else (
+                        "image" if any(ext in lower_source for ext in (".jpg", ".jpeg", ".png")) else (
+                            "document" if any(ext in lower_source for ext in (".html", ".zip", ".mp3", ".wav", ".m4a")) else "video"
+                        )
+                    )
+                    db.record_upload_message(job_id, i + 1, uploaded_message.id, name1, item_kind, channel_id)
                 item_state = "failed" if failed_count > failed_before_item else "completed"
                 if db.mark_upload_item(job_id, i + 1, item_state):
                     completed_indexes.add(i + 1)
@@ -1220,6 +1303,17 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
         except Exception:
             pass
     success_count = len(links) - failed_count
+    if not loop_error:
+        try:
+            index_pages = await publish_batch_index(bot, channel_id, b_name, job_id)
+            if index_pages:
+                await m.reply_text(f"📚 Clickable batch index published: <b>{index_pages}</b> page(s).")
+        except Exception as index_error:
+            print(f"Batch index publish failed for {job_id}: {index_error}")
+            await m.reply_text(
+                "⚠️ Upload completed, but the clickable index could not be published. "
+                f"Error: <code>{index_error}</code>"
+            )
     video_count = v2_count + mpd_count + m3u8_count + yt_count + drm_count + zip_count + other_count
     if raw_text7 == "/d":
         await bot.send_message(
