@@ -1063,18 +1063,16 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 
             try:
                 cc = (
-    f"<b>🎬 VIDEO</b>  <code>#{str(count).zfill(3)}</code>\n"
-    f"<blockquote><b>{name1}</b></blockquote>"
-    f"\n<i>{b_name}</i>"
-    f"\n\n<code>Ref:{job_id}-{i + 1}</code>"
-    f"\n<i>📡 {CR}</i>"
+    f"🏷️ Iɴᴅᴇx ID  : {str(count).zfill(3)}\n\n"
+    f"🎞️  Tɪᴛʟᴇ : {name1}\n\n"
+    f"📚  𝗕ᴀᴛᴄʜ : {b_name}\n\n"
+    f"🎓  Uᴘʟᴏᴀᴅ Bʏ : {CR}"
 )
                 cc1 = (
-    f"<b>📘 PDF / STUDY MATERIAL</b>  <code>#{str(count).zfill(3)}</code>\n"
-    f"<blockquote><b>{name1}</b></blockquote>"
-    f"\n<i>{b_name}</i>"
-    f"\n\n<code>Ref:{job_id}-{i + 1}</code>"
-    f"\n<i>📡 {CR}</i>"
+    f"🏷️ Iɴᴅᴇx ID  : {str(count).zfill(3)}\n\n"
+    f"🎞️  Tɪᴛʟᴇ : {name1}\n\n"
+    f"📚  𝗕ᴀᴛᴄʜ : {b_name}\n\n"
+    f"🎓  Uᴘʟᴏᴀᴅ Bʏ : {CR}"
 )
                 cczip = f'[📁]Zip Id : {str(count).zfill(3)}\n**Zip Title :** `{name1} .zip`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**📡 Channel:** {CR}\n' 
                 ccimg = (
@@ -1085,13 +1083,6 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
 )
                 ccm = f'[🎵]Audio Id : {str(count).zfill(3)}\n**Audio Title :** `{name1} .mp3`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
                 cchtml = f'[🌐]Html Id : {str(count).zfill(3)}\n**Html Title :** `{name1} .html`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**Extracted by➤**{CR}\n'
-                item_marker = f"\n<code>Ref:{job_id}-{i + 1}</code>"
-                cc += item_marker
-                cc1 += item_marker
-                cczip += item_marker
-                ccimg += item_marker
-                ccm += item_marker
-                cchtml += item_marker
                   
                 if "drive" in url:
                     try:
