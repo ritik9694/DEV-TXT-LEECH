@@ -1260,7 +1260,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
                     )
                     filename = res_file
                     await prog.delete(True)
-                    await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
+                    uploaded_message = await helper.send_vid(bot, m, cc, filename, thumb, name, prog, channel_id, watermark=watermark)
                     count += 1
                     time.sleep(1)
                 
