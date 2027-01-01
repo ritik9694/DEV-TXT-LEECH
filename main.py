@@ -1053,7 +1053,7 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
             elif "embed" in url:
                 ytf = f"bestvideo[height<={raw_text2}]+bestaudio/best[height<={raw_text2}]"
             else:
-                ytf = f"bv[height<={raw_text2}]+ba/b[height<={raw_text2}]"
+                ytf = f"bv[height<={raw_text2}]+ba/b[height<={raw_text2}]/best"
            
             if "jw-prod" in url:
                 url = url.replace("https://apps-s3-jw-prod.utkarshapp.com/admin_v1/file_library/videos","https://d1q5ugnejk3zoi.cloudfront.net/ut-production-jw/admin_v1/file_library/videos")
@@ -1595,7 +1595,7 @@ async def text_handler(bot: Client, m: Message):
             elif "embed" in url:
                 ytf = f"bestvideo[height<={raw_text2}]+bestaudio/best[height<={raw_text2}]"
             else:
-                ytf = f"bv[height<={raw_text2}]+ba/b[height<={raw_text2}]"
+                ytf = f"bv[height<={raw_text2}]+ba/b[height<={raw_text2}]/best"
            
             if "jw-prod" in url:
                 cmd = f'yt-dlp -o "{name}.mp4" "{url}"'
