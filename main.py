@@ -1066,13 +1066,13 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     f"🏷️ Iɴᴅᴇx ID  : {str(count).zfill(3)}\n\n"
     f"🎞️  Tɪᴛʟᴇ : {name1}\n\n"
     f"📚  𝗕ᴀᴛᴄʜ : {b_name}\n\n"
-    f"🎓  Uᴘʟᴏᴀᴅ Bʏ : {CR}"
+    f"🎓  E.xᴛʀᴀᴄᴛᴇᴅ Bʏ : {CR}"
 )
                 cc1 = (
     f"🏷️ Iɴᴅᴇx ID  : {str(count).zfill(3)}\n\n"
     f"🎞️  Tɪᴛʟᴇ : {name1}\n\n"
     f"📚  𝗕ᴀᴛᴄʜ : {b_name}\n\n"
-    f"🎓  Uᴘʟᴏᴀᴅ Bʏ : {CR}"
+    f"🎓  E.xᴛʀᴀᴄᴛᴇᴅ Bʏ : {CR}"
 )
                 cczip = f'[📁]Zip Id : {str(count).zfill(3)}\n**Zip Title :** `{name1} .zip`\n<blockquote><b>Batch Name :</b> {b_name}</blockquote>\n\n**📡 Channel:** {CR}\n' 
                 ccimg = (
