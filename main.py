@@ -901,9 +901,13 @@ async def txt_handler(bot: Client, m: Message, resume_job=None, resume_index=Non
     item_states = db.get_upload_item_statuses(job_id)
     failed_count = sum(1 for state in item_states.values() if state == "failed")
     completed_indexes = {idx for idx, state in item_states.items() if state == "completed"}
-    if resume_index is not None and item_states.get(int(resume_index)) == "failed":
+    if resume_index is not None:
+        # An explicit /resume INDEX_ID is a force-retry request, even if the
+        # database says that item completed (for example, its Telegram post
+        # was manually deleted). Keep every other completed item skipped.
         completed_indexes.discard(int(resume_index))
-        failed_count = max(0, failed_count - 1)
+        if item_states.get(int(resume_index)) == "failed":
+            failed_count = max(0, failed_count - 1)
     count = int(raw_text)
     arg = int(raw_text)
     loop_error = False
